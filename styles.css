@@ -333,7 +333,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
   background-size: 48px 48px;
   mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 78%);
 }
-#simCanvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+#simCanvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; will-change: transform; }
 #simCanvas.is-delete { cursor: not-allowed; }
 .canvas-toast {
   position: absolute; left: 50%; bottom: 20px; z-index: 4;
