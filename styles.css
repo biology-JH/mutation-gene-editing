@@ -818,6 +818,50 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
   margin: 0 auto;
   padding: var(--section-space) var(--page-gutter) 0;
 }
+.sim-section {
+  max-width: none;
+  padding-left: clamp(14px, 2.2vw, 42px);
+  padding-right: clamp(14px, 2.2vw, 42px);
+}
+.sim-section .section-head,
+.sim-section .mode-tabs,
+.sim-section .live-readout,
+.sim-section .control-deck {
+  max-width: 1680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.lab-expand { gap: 8px; }
+.lab-expand span:first-child { font-size: 20px; line-height: 1; }
+body.lab-expanded { overflow: hidden; }
+.sim-section.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  overflow: auto;
+  padding: 16px 22px 22px;
+  background:
+    radial-gradient(circle at 8% 4%, rgba(216, 242, 111, .28), transparent 28%),
+    radial-gradient(circle at 92% 8%, rgba(82, 214, 199, .16), transparent 30%),
+    var(--paper);
+}
+.sim-section.is-expanded .section-head { display: none; }
+.sim-section.is-expanded .mode-tabs { margin-bottom: 10px; flex: none; }
+.sim-section.is-expanded .stage-scroll-hint { display: none; }
+.sim-section.is-expanded .stage {
+  flex: none;
+  width: 100%;
+  max-width: min(1800px, calc(100vw - 44px));
+  margin: 0 auto;
+  border-radius: 24px 24px 0 0;
+}
+.sim-section.is-expanded .live-readout,
+.sim-section.is-expanded .control-deck { width: 100%; max-width: min(1800px, calc(100vw - 44px)); }
 .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
 .mode-tab {
   position: relative;
@@ -1244,39 +1288,112 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
    Mechanism cards
    ========================================================================== */
 
-.molecule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.molecule-grid {
+  counter-reset: mechanism;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
 .molecule-card {
+  position: relative;
+  counter-increment: mechanism;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 20px;
+  overflow: hidden;
+  padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--paper);
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(216, 242, 111, .16), transparent 32%),
+    linear-gradient(145deg, #fffdf8, #f2f8f0);
   color: inherit;
   text-align: left;
   box-shadow: 0 10px 26px rgba(26, 76, 58, .055);
   transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
 }
+.molecule-card::before {
+  content: "0" counter(mechanism);
+  position: absolute;
+  right: 18px;
+  bottom: 2px;
+  color: rgba(18, 60, 54, .055);
+  font: 500 86px/1 var(--display);
+  letter-spacing: -.07em;
+  pointer-events: none;
+}
+.molecule-card:nth-child(3n + 2) {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(180, 154, 245, .16), transparent 34%),
+    linear-gradient(145deg, #fffdf8, #f5f2fb);
+}
+.molecule-card:nth-child(3n) {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(221, 106, 79, .12), transparent 34%),
+    linear-gradient(145deg, #fffdf8, #fff5ef);
+}
 .molecule-card:hover { transform: translateY(-6px); border-color: rgba(10, 125, 108, .4); box-shadow: var(--shadow-lg); }
+.molecule-card:hover .molecule-screen { border-color: rgba(82, 214, 199, .55); box-shadow: inset 0 1px rgba(255, 255, 255, .1), 0 20px 44px rgba(7, 35, 33, .25); }
+.molecule-card:hover .molecule-canvas { filter: saturate(1.08) brightness(1.04); }
 .molecule-card.is-focused { border-color: rgba(10, 125, 108, .55); box-shadow: 0 0 0 2px rgba(10, 125, 108, .1), var(--shadow); }
-.molecule-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.molecule-name { color: var(--ink); font: 700 22px/1.2 var(--sans); letter-spacing: -.02em; }
+.molecule-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.molecule-name { color: var(--ink); font: 700 clamp(24px, 2vw, 29px)/1.16 var(--sans); letter-spacing: -.03em; }
+.molecule-screen {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin: 18px 0 16px;
+  padding: 10px;
+  border: 1px solid #1a544d;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #0c3735, #061f22);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .08), 0 18px 36px rgba(7, 35, 33, .18);
+}
+.screen-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 3px 9px;
+  color: #9dd8cd;
+  font: 500 10px var(--mono);
+  letter-spacing: .14em;
+}
+.screen-bar::after {
+  content: "LIVE";
+  margin-left: auto;
+  color: var(--lime);
+}
+.screen-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 3px rgba(216, 242, 111, .14);
+  animation: screenPulse 1.8s ease-in-out infinite;
+}
+@keyframes screenPulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 3px rgba(216, 242, 111, .14); }
+  50% { opacity: .55; box-shadow: 0 0 0 6px rgba(216, 242, 111, .04); }
+}
 .molecule-canvas {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 20 / 11;
-  margin: 16px 0 13px;
-  border: 1px solid #123c36;
-  border-radius: 14px;
+  margin: 0;
+  border: 1px solid rgba(82, 214, 199, .18);
+  border-radius: 12px;
   background: #082a2b;
+  transition: filter .2s ease;
 }
-.molecule-desc { color: var(--muted); font-size: 20px; line-height: 1.55; }
+.molecule-desc { position: relative; z-index: 1; color: var(--muted); font-size: 22px; line-height: 1.5; }
 .molecule-action {
-  margin-top: 14px;
+  position: relative;
+  z-index: 1;
+  margin-top: 16px;
   color: var(--teal-deep);
-  font: 500 13px var(--mono);
+  font: 500 14px var(--mono);
   letter-spacing: .07em;
   text-transform: uppercase;
 }
@@ -1605,7 +1722,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
   .objective-card { padding: 20px 17px 22px; }
   .objective-card h3 { font-size: 24px; }
   .objective-card p { font-size: 18px; }
-  .molecule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .molecule-grid { grid-template-columns: 1fr; }
   .quiz-grid { grid-template-columns: 1fr; }
   .crispr-deck { grid-template-columns: 1fr; }
   .live-readout { grid-template-columns: 1fr 1fr; }
@@ -1723,6 +1840,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible
   .readout-cell strong { font-size: 17px; white-space: normal; }
   .molecule-grid { grid-template-columns: 1fr; }
   .molecule-card { padding: 16px; border-radius: 20px; }
+  .lab-expand { display: none; }
   .quiz-card { padding: 19px; min-height: 0; border-radius: 20px; }
   .quiz-card h3 { font-size: 24px; }
   .quiz-options button { font-size: 18px; padding: 11px 12px; }

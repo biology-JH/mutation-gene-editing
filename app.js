@@ -211,6 +211,8 @@
     playIcon: $('#playIcon'),
     playLabel: $('#playLabel'),
     reset: $('#reset'),
+    expandLab: $('#expandLab'),
+    simSection: $('#simulator'),
     speed: $('#speed'),
     speedOut: $('#speedOut'),
     controlHint: $('#controlHint'),
@@ -919,7 +921,7 @@
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const cssW = Math.max(1, rect.width);
     const cssH = Math.max(1, rect.height);
     canvas.width = Math.round(cssW * dpr);
@@ -950,9 +952,16 @@
     };
   }
 
+  function canvasFontSize(rawSize) {
+    if (rawSize <= 8) return rawSize * 1.55;
+    if (rawSize <= 11) return rawSize * 1.4;
+    if (rawSize <= 14) return rawSize * 1.15;
+    return rawSize;
+  }
+
   function text(str, x, y, o = {}) {
     const rawSize = o.size || 10;
-    const size = rawSize <= 11 ? rawSize * 1.25 : rawSize;
+    const size = canvasFontSize(rawSize);
     ctx.save();
     ctx.font = `${o.weight || 500} ${size}px ${o.font || MONO}`;
     ctx.fillStyle = o.color || C.muted;
@@ -965,7 +974,7 @@
   }
 
   function measure(str, size = 10, font = MONO, weight = 500) {
-    const displaySize = size <= 11 ? size * 1.25 : size;
+    const displaySize = canvasFontSize(size);
     ctx.save();
     ctx.font = `${weight} ${displaySize}px ${font}`;
     const w = ctx.measureText(str).width;
@@ -1099,6 +1108,47 @@
     ctx.fillStyle = 'rgba(216, 242, 111, .1)';
     ctx.fillRect(sweep, 0, 2, 800);
 
+    ctx.save();
+    ctx.translate(90, 690);
+    ctx.rotate(time * .04);
+    ctx.strokeStyle = 'rgba(82,214,199,.07)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 118, .2, 2.1);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(180,154,245,.055)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 152, 2.8, 4.8);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(1510, 120);
+    ctx.rotate(-time * .05);
+    ctx.strokeStyle = 'rgba(241,189,99,.055)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 96, .8, 2.9);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(82,214,199,.06)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 128, 3.6, 5.9);
+    ctx.stroke();
+    ctx.restore();
+
+    const beam = ((time * 120) % 2400) - 400;
+    ctx.save();
+    ctx.globalAlpha = .22;
+    ctx.strokeStyle = C.teal;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(60 + beam * .18, 108);
+    ctx.lineTo(300 + beam * .18, 108);
+    ctx.stroke();
+    ctx.restore();
+
     for (let i = 0; state.particleFx && i < 20; i += 1) {
       const x = (i * 227 + Math.sin(time * .18 + i) * 26) % 1600;
       const y = (i * 131 + Math.cos(time * .14 + i * 1.7) * 20) % 800;
@@ -1116,7 +1166,7 @@
      Mode A · Mutation Sandbox
      ======================================================================== */
 
-  const A = { seqX: 96, sp: 25, templateY: 178, codingY: 260, mrnaY: 342, codonY: 384, codonH: 34 };
+  const A = { seqX: 96, sp: 25, templateY: 178, codingY: 260, mrnaY: 342, codonY: 384, codonH: 42 };
 
   const baseColor = (b) => ({ A: C.teal, T: C.gold, C: C.violet, G: C.lime, U: C.lime }[b] || C.muted);
 
@@ -1129,37 +1179,30 @@
     const codonCount = Math.floor(dna.length / 3);
 
     pill('MODE A · MUTATION SANDBOX', 60, 38, { color: C.teal, border: 'rgba(82,214,199,.35)' });
-    text('HBB GENE · CODONS 1–12', 60, 72, { size: 22, color: '#eaf6f3', font: DISPLAY, weight: 500 });
-    text('Template → coding → mRNA → codon → protein. Click any base to edit it.', 60, 96, { size: 10, color: '#78979b' });
+    text('HBB GENE · CODONS 1–12', 60, 70, { size: 29, color: '#f0faf7', font: DISPLAY, weight: 500 });
+    text('Template → coding → mRNA → codon → protein. Click any base to edit it.', 60, 98, { size: 11, color: '#9fc0c0' });
     pill(`${dna.length} nt`, 1536, 38, { align: 'right', color: C.muted });
     if (isSickle()) pill('HbS · SICKLE ALLELE', 1536, 38 - 0, { align: 'right', color: C.coral, border: 'rgba(239,129,105,.5)' });
 
     /* highlight the affected codon */
     if (mutCodon >= 0 && mutCodon < codonCount) {
-      const hx = A.seqX + mutCodon * 3 * A.sp - 7;
-      ctx.save();
-      ctx.fillStyle = isSickle() ? 'rgba(239,129,105,.08)' : 'rgba(82,214,199,.06)';
-      ctx.strokeStyle = isSickle() ? 'rgba(239,129,105,.35)' : 'rgba(82,214,199,.28)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.rect(hx, 142, 3 * A.sp + 6, 286);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-      text(`codon ${mutCodon + 1}`, hx + (3 * A.sp) / 2, 132, { size: 7, color: isSickle() ? C.coral : C.teal, align: 'center', letterSpacing: 1 });
+      drawCodonBeacon(mutCodon, time);
     }
 
     drawMutagenOverlay(time);
+    if (!change && !isSickle()) {
+      drawIdleScanner(time, dna);
+      drawHotspot(time);
+    }
 
     /* row labels */
-    text('TEMPLATE', 54, A.templateY, { size: 7, color: C.blue, align: 'right', letterSpacing: 1 });
-    text("3′ → 5′", 54, A.templateY + 12, { size: 7, color: 'rgba(112,183,255,.6)', align: 'right' });
-    text('CODING', 54, A.codingY, { size: 7, color: C.teal, align: 'right', letterSpacing: 1 });
-    text("5′ → 3′", 54, A.codingY + 12, { size: 7, color: 'rgba(82,214,199,.6)', align: 'right' });
-    text('mRNA', 54, A.mrnaY, { size: 7, color: C.lime, align: 'right', letterSpacing: 1 });
-    text("5′ → 3′", 54, A.mrnaY + 12, { size: 7, color: 'rgba(216,242,111,.6)', align: 'right' });
-    text('CODON', 54, A.codonY + 16, { size: 7, color: C.muted, align: 'right', letterSpacing: 1 });
+    text('TEMPLATE', 16, A.templateY, { size: 7, color: C.blue, align: 'left', letterSpacing: 1 });
+    text("3′ → 5′", 16, A.templateY + 12, { size: 7, color: 'rgba(112,183,255,.6)', align: 'left' });
+    text('CODING', 16, A.codingY, { size: 7, color: C.teal, align: 'left', letterSpacing: 1 });
+    text("5′ → 3′", 16, A.codingY + 12, { size: 7, color: 'rgba(82,214,199,.6)', align: 'left' });
+    text('mRNA', 16, A.mrnaY, { size: 7, color: C.lime, align: 'left', letterSpacing: 1 });
+    text("5′ → 3′", 16, A.mrnaY + 12, { size: 7, color: 'rgba(216,242,111,.6)', align: 'left' });
+    text('CODON', 16, A.codonY + 18, { size: 7, color: C.muted, align: 'left', letterSpacing: 1 });
 
     /* rungs */
     for (let i = 0; i < dna.length; i += 1) {
@@ -1218,7 +1261,7 @@
         ctx.strokeStyle = C.teal;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(x, A.codingY, 12, 0, Math.PI * 2);
+        ctx.arc(x, A.codingY, 14, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -1256,8 +1299,8 @@
       const bad = change && change.type === 'frameshift' && c >= Math.floor(change.codonIndex);
       const active = c === mutCodon;
       fillRoundRect(x, A.codonY, w, A.codonH, 4, bad ? 'rgba(239,129,105,.09)' : active ? 'rgba(82,214,199,.1)' : 'rgba(9, 30, 42, .62)', active ? 'rgba(239,129,105,.55)' : bad ? 'rgba(239,129,105,.3)' : 'rgba(157,201,207,.14)', active ? 1.3 : 1);
-      text(codon, x + w / 2, A.codonY + 11, { size: 8.5, color: active ? '#ffd9d0' : '#cfe7e3', align: 'center', weight: 600 });
-      text(info.aa, x + w / 2, A.codonY + 24, { size: 7, color: style.color, align: 'center', weight: 600 });
+      text(codon, x + w / 2, A.codonY + 14, { size: 10, color: active ? '#ffd9d0' : '#e3f5f1', align: 'center', weight: 700 });
+      text(info.aa, x + w / 2, A.codonY + 31, { size: 7, color: style.color, align: 'center', weight: 600 });
       text(String(c + 1), x + 3, A.codonY + 5, { size: 5, color: 'rgba(157,201,207,.35)' });
       if (active) {
         ctx.save();
@@ -1285,9 +1328,139 @@
     drawLesions(time);
     drawParticles(time);
     drawRipples();
+    drawSignalFlow(time);
     drawPolypeptidePanel(1030, 100, 510, 390, protein, change, time);
     drawHaemoglobinPanel(1030, 505, 510, 245, time);
     drawMutationLog(66, 520, 930, 220, change);
+  }
+
+  function drawCodonBeacon(codonIndex, time) {
+    const hx = A.seqX + codonIndex * 3 * A.sp - 9;
+    const hw = 3 * A.sp + 10;
+    const cx = hx + hw / 2;
+    const color = isSickle() ? C.coral : C.teal;
+    const pulse = .5 + .5 * Math.sin(time * 2.2);
+    glowCircle(cx, 278, 82 + pulse * 8, color, .13 + pulse * .05);
+    ctx.save();
+    ctx.fillStyle = isSickle() ? 'rgba(239,129,105,.075)' : 'rgba(82,214,199,.065)';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = .55 + pulse * .25;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 5]);
+    ctx.lineDashOffset = -time * 22;
+    ctx.beginPath();
+    ctx.rect(hx, 142, hw, 286);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    [[hx, 142, 1, 1], [hx + hw, 142, -1, 1], [hx, 428, 1, -1], [hx + hw, 428, -1, -1]].forEach(([x, y, sx, sy]) => {
+      ctx.beginPath();
+      ctx.moveTo(x + sx * 11, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + sy * 11);
+      ctx.stroke();
+    });
+    ctx.restore();
+    const badgeW = 126;
+    fillRoundRect(cx - badgeW / 2, 116, badgeW, 22, 11, 'rgba(7,24,36,.92)', color, 1);
+    text(`CODON ${codonIndex + 1} · TARGET`, cx, 127, { size: 8, color, align: 'center', weight: 700, letterSpacing: .6 });
+    for (let k = 0; k < 4; k += 1) {
+      const t = (time * .28 + k / 4) % 1;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * .75;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(hx + 10 + t * (hw - 20), 424 - t * 56, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawSignalFlow(time) {
+    const sx = 1009;
+    const sy = A.mrnaY;
+    const ex = 1052;
+    const ey = 206;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(180,154,245,.2)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 7]);
+    ctx.lineDashOffset = -time * 18;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.bezierCurveTo(sx, sy + 48, ex - 30, ey + 88, ex, ey);
+    ctx.stroke();
+    ctx.restore();
+    for (let k = 0; k < 3; k += 1) {
+      const t = (time * .32 + k / 3) % 1;
+      const mt = 1 - t;
+      const px = mt * mt * mt * sx + 3 * mt * mt * t * sx + 3 * mt * t * t * (ex - 30) + t * t * t * ex;
+      const py = mt * mt * mt * sy + 3 * mt * mt * t * (sy + 48) + 3 * mt * t * t * (ey + 88) + t * t * t * ey;
+      ctx.save();
+      ctx.globalAlpha = .35 + .55 * Math.sin(Math.PI * t);
+      ctx.fillStyle = k % 2 ? C.violet : C.lime;
+      ctx.beginPath();
+      ctx.arc(px, py, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawIdleScanner(time, dna) {
+    const x = A.seqX + ((time * 58) % (dna.length * A.sp));
+    ctx.save();
+    ctx.globalAlpha = .3;
+    ctx.strokeStyle = C.teal;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 5]);
+    ctx.lineDashOffset = -time * 16;
+    ctx.beginPath();
+    ctx.moveTo(x, 142);
+    ctx.lineTo(x, 438);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = .07;
+    ctx.fillStyle = C.teal;
+    ctx.beginPath();
+    ctx.arc(x, A.codingY, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = '#d9fff8';
+    ctx.beginPath();
+    ctx.arc(x, A.codingY - 26, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHotspot(time) {
+    const hx = A.seqX + 15 * A.sp - 9;
+    const hw = 3 * A.sp + 10;
+    const cx = hx + hw / 2;
+    const pulse = .5 + .5 * Math.sin(time * 1.8);
+    ctx.save();
+    ctx.globalAlpha = .05 + pulse * .025;
+    ctx.fillStyle = C.teal;
+    ctx.beginPath();
+    ctx.arc(cx, A.codingY, 44 + pulse * 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(82,214,199,.45)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 5]);
+    ctx.lineDashOffset = -time * 14;
+    ctx.strokeRect(hx, A.codingY - 34, hw, 68);
+    ctx.restore();
+    const label = 'SICKLE HOTSPOT · GAG';
+    const w = measure(label, 7) + 18;
+    fillRoundRect(cx - w / 2, 116, w, 21, 10.5, 'rgba(7,24,36,.9)', 'rgba(82,214,199,.55)', 1);
+    text(label, cx, 126.5, { size: 7, color: C.teal, align: 'center', weight: 700 });
+    text('GAG → GTG', cx, A.codingY + 54, { size: 7, color: 'rgba(159,216,205,.8)', align: 'center' });
   }
 
   function drawMutagenOverlay(time) {
@@ -1501,6 +1674,27 @@
     ctx.stroke();
     ctx.restore();
 
+    if (points.length > 1) {
+      const raw = ((time * .22) % 1) * (points.length - 1);
+      const seg = Math.min(points.length - 2, Math.floor(raw));
+      const f = raw - seg;
+      const px = lerp(points[seg][0], points[seg + 1][0], f);
+      const py = lerp(points[seg][1], points[seg + 1][1], f);
+      ctx.save();
+      ctx.globalAlpha = .2;
+      ctx.fillStyle = C.lime;
+      ctx.beginPath();
+      ctx.arc(px, py, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = '#f5ffd0';
+      ctx.beginPath();
+      ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     const frameShift = change && change.type === 'frameshift';
     for (let i = 0; i < n; i += 1) {
       const [px, py] = points[i];
@@ -1695,27 +1889,40 @@
   function drawMutationLog(x, y, w, h, change) {
     const box = panel(x, y, w, h, 'MUTATION LOG · WHAT CHANGED', change ? change.tone : C.teal);
     if (!state.log.length) {
-      text('No edits yet. The model shows HBB codons 1–12.', box.left, y + 56, { size: 10, color: '#8da8ab' });
       const steps = [
-        ['01', 'Click a coding-strand base', 'Pick a tool, then click a base.'],
-        ['02', 'Read the codon', 'The codon and amino acid highlight.'],
-        ['03', 'Follow the protein', 'Check the chain and haemoglobin.']
+        ['01', 'Pick a coding base', 'Choose a tool, then click any base.', C.teal],
+        ['02', 'Read the codon', 'Codon, mRNA and amino acid update.', C.violet],
+        ['03', 'Follow the protein', 'Watch the chain fold and Hb change.', C.coral]
       ];
-      steps.forEach(([num, title, detail], i) => {
-        const sx = box.left + i * 296;
-        text(num, sx, y + 88, { size: 8, color: C.teal, letterSpacing: 1 });
-        text(title, sx + 24, y + 88, { size: 9, color: '#d9ece9', weight: 600 });
-        text(detail, sx + 24, y + 106, { size: 8, color: '#78979b' });
+      const gap = 14;
+      const cardW = (w - 32 - gap * 2) / 3;
+      steps.forEach(([num, title, detail, color], i) => {
+        const sx = box.left + i * (cardW + gap);
+        const sy = y + 46;
+        fillRoundRect(sx, sy, cardW, 106, 10, 'rgba(9, 31, 44, .58)', 'rgba(157,201,207,.13)', 1);
+        ctx.save();
+        ctx.globalAlpha = .18;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(sx + 27, sy + 27, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        text(num, sx + 27, sy + 27, { size: 10, color, align: 'center', weight: 700, letterSpacing: .5 });
+        text(title, sx + 54, sy + 27, { size: 10, color: '#e4f4f0', weight: 600 });
+        text(detail, sx + 16, sy + 70, { size: 7.5, color: '#8da8ab' });
+        if (i < 2) {
+          drawArrow(sx + cardW + 2, sy + 53, sx + cardW + gap - 3, sy + 53, 'rgba(82,214,199,.4)', 1.2, 5);
+        }
       });
-      text('Sickle-cell preset: GAG → GTG at codon 6 · Glu → Val', box.left, y + 156, { size: 9, color: C.coral });
-      text('Frameshift test: insert or delete one base and watch every downstream codon move.', box.left, y + 176, { size: 8, color: '#63868b' });
+      text('Sickle-cell preset: GAG → GTG at codon 6 · Glu → Val', box.left, y + 178, { size: 9, color: C.coral });
+      text('Frameshift test: add or remove one base.', x + w - 18, y + 178, { size: 8, color: '#63868b', align: 'right' });
       return;
     }
     state.log.slice(0, 3).forEach((entry, i) => {
       const ey = y + 52 + i * 50;
       pill(entry.label, box.left, ey, { color: entry.tone, border: `${entry.tone}55`, bg: 'rgba(9,30,42,.6)' });
-      text(entry.text, box.left + 110, ey, { size: 9.5, color: '#d9ece9', weight: 600 });
-      text(entry.detail || '', box.left + 110, ey + 16, { size: 7.5, color: '#78979b' });
+      text(entry.text, box.left + 138, ey, { size: 9.5, color: '#e4f4f0', weight: 600 });
+      text(entry.detail || '', box.left + 138, ey + 16, { size: 7.5, color: '#8da8ab' });
       if (i < 2) {
         ctx.save();
         ctx.strokeStyle = 'rgba(157,201,207,.09)';
@@ -1726,9 +1933,33 @@
         ctx.restore();
       }
     });
+    if (change && state.log.length <= 2) {
+      drawConsequenceChain(box.left, y + 128, w - 32, 74, change);
+    }
     if (isSickle()) {
       pill('HbS', x + w - 20, y + 20, { align: 'right', color: C.coral, border: 'rgba(239,129,105,.45)' });
     }
+  }
+
+  function drawConsequenceChain(x, y, w, h, change) {
+    const dnaText = change.from ? `${change.from} → ${change.to}` : change.type === 'frameshift' ? 'frame shift' : 'indel';
+    const rnaText = change.from ? `${rnaOf(change.from)} → ${rnaOf(change.to)}` : 'altered';
+    const proteinText = change.oldAA ? `${change.oldAA} → ${change.newAA}` : 'downstream';
+    const cellText = isSickle() ? 'HbS polymer' : change.type === 'nonsense' ? 'truncated' : change.type === 'silent' ? 'unchanged' : 'protein affected';
+    const nodes = [
+      ['DNA', dnaText, C.teal],
+      ['mRNA', rnaText, C.lime],
+      ['PROTEIN', proteinText, C.gold],
+      ['CELL', cellText, C.coral]
+    ];
+    fillRoundRect(x, y, w, h, 9, 'rgba(9, 31, 44, .55)', 'rgba(157,201,207,.12)', 1);
+    const step = w / 4;
+    nodes.forEach(([label, value, color], i) => {
+      const nx = x + step * i + step / 2;
+      text(label, nx, y + 18, { size: 7, color: 'rgba(157,201,207,.65)', align: 'center', letterSpacing: 1 });
+      text(value, nx, y + 44, { size: 10, color, align: 'center', weight: 700 });
+      if (i < 3) drawArrow(x + step * (i + 1) - 8, y + 38, x + step * (i + 1) + 8, y + 38, 'rgba(82,214,199,.4)', 1.2, 4);
+    });
   }
 
   /* ========================================================================
@@ -1747,10 +1978,11 @@
     const running = ['scanning', 'bound', 'cutting', 'repairing'].includes(cr.phase);
 
     pill('MODE B · CRISPR-CAS9 LAB', 60, 38, { color: C.violet, border: 'rgba(180,154,245,.35)' });
-    text('HBB-SICKLE LOCUS · REWRITE CODON 6', 60, 72, { size: 22, color: '#eaf6f3', font: DISPLAY, weight: 500 });
-    text('Click the DNA to choose a 20-nt target window · the PAM must be 5′-NGG-3′ · the cut is 3 bp upstream', 60, 96, { size: 10, color: '#78979b' });
+    text('HBB-SICKLE LOCUS · REWRITE CODON 6', 60, 70, { size: 29, color: '#f0faf7', font: DISPLAY, weight: 500 });
+    text('Click the DNA to choose a 20-nt target window · the PAM must be 5′-NGG-3′ · the cut is 3 bp upstream', 60, 98, { size: 11, color: '#9fc0c0' });
     pill(`PAM ${t.pam || '—'}`, 1536, 38, { align: 'right', color: t.pamValid ? C.gold : C.coral, border: t.pamValid ? 'rgba(241,189,99,.4)' : 'rgba(239,129,105,.45)' });
     pill(`gRNA ${20 - mm.length}/20`, 1536, 70, { align: 'right', color: mm.length ? C.coral : C.violet, border: mm.length ? 'rgba(239,129,105,.4)' : 'rgba(180,154,245,.35)' });
+    drawTargetRibbon(time, t, mm);
 
     const seqLen = cr.dna.length;
     const endX = BX + (seqLen - 1) * BSP;
@@ -1858,8 +2090,8 @@
       }
     }
 
-    text('CODING 5′ → 3′', BX - 14, 212, { size: 8, color: C.teal, align: 'right' });
-    text('TEMPLATE 3′ → 5′', BX - 14, 466, { size: 8, color: C.blue, align: 'right' });
+    text('CODING', BX - 14, 212, { size: 8, color: C.teal, align: 'right' });
+    text('TEMPLATE', BX - 14, 466, { size: 8, color: C.blue, align: 'right' });
     text('5′', BX - 14, 190, { size: 9, color: C.teal, align: 'right' });
     text('3′', endX + 16, 190, { size: 9, color: C.teal });
     text('3′', BX - 14, 488, { size: 9, color: C.blue, align: 'right' });
@@ -1948,6 +2180,44 @@
     drawGlobinPanel(842, 585, 694, 190, cr, time);
     drawParticles(time);
     drawRipples();
+  }
+
+  function drawTargetRibbon(time, t, mismatches) {
+    const x = 390;
+    const y = 112;
+    const w = 820;
+    const h = 38;
+    fillRoundRect(x, y, w, h, 10, 'rgba(7, 24, 36, .72)', 'rgba(180,154,245,.24)', 1);
+    text('TARGET WINDOW', x + 16, y + 19, { size: 7, color: C.violet, letterSpacing: 1.2 });
+    text(`nt ${t.start + 1}–${t.start + 20}`, x + 150, y + 19, { size: 7, color: C.teal });
+    const trackX = x + 250;
+    const trackW = 300;
+    for (let i = 0; i < 20; i += 1) {
+      const tx = trackX + i * 15;
+      const bad = mismatches.includes(i);
+      ctx.save();
+      ctx.strokeStyle = bad ? C.coral : 'rgba(180,154,245,.62)';
+      ctx.lineWidth = bad ? 2.2 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(tx, y + 12);
+      ctx.lineTo(tx, y + 26);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const scan = trackX + ((time * 58) % trackW);
+    ctx.save();
+    ctx.globalAlpha = .75;
+    ctx.strokeStyle = C.lime;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(scan, y + 9);
+    ctx.lineTo(scan, y + 29);
+    ctx.stroke();
+    ctx.restore();
+    text(`${20 - mismatches.length}/20 matched`, trackX + trackW + 20, y + 19, { size: 7, color: mismatches.length ? C.coral : C.lime, weight: 700 });
+    const pamX = x + w - 112;
+    fillRoundRect(pamX, y + 8, 96, 22, 11, t.pamValid ? 'rgba(241,189,99,.14)' : 'rgba(239,129,105,.12)', t.pamValid ? 'rgba(241,189,99,.6)' : 'rgba(239,129,105,.55)', 1);
+    text(`PAM ${t.pam || '—'}`, pamX + 48, y + 19, { size: 8, color: t.pamValid ? C.gold : C.coral, align: 'center', weight: 700 });
   }
 
   function drawCas9Protein(x, y, phase, time) {
@@ -2279,6 +2549,11 @@
     for (let y = 0; y < 220; y += 32) {
       g.beginPath(); g.moveTo(0, y); g.lineTo(400, y); g.stroke();
     }
+    const sweep = ((time * 26) % 460) - 30;
+    g.fillStyle = 'rgba(82, 214, 199, .045)';
+    g.fillRect(sweep, 0, 26, 220);
+    g.fillStyle = 'rgba(216, 242, 111, .09)';
+    g.fillRect(sweep + 26, 0, 1.5, 220);
     for (let i = 0; i < 6; i += 1) {
       g.save();
       g.globalAlpha = .15;
@@ -2291,6 +2566,7 @@
   }
 
   function drawMiniScene(g, key, time) {
+    g.setTransform(1.5, 0, 0, 1.5, 0, 0);
     miniBackground(g, time);
     if (key === 'substitution') {
       const phase = Math.floor(time / 2.6) % 3;
@@ -2308,6 +2584,16 @@
         const info = codonInfo(codon);
         const col = AA_STYLE[info[2]].color;
         miniRoundRect(g, x, 42, 44, 38, 4, i === 3 ? 'rgba(241,189,99,.12)' : 'rgba(9,31,44,.7)', i === 3 ? v.color : 'rgba(157,201,207,.15)', i === 3 ? 1.5 : 1);
+        if (i === 3) {
+          g.save();
+          g.globalAlpha = .45 + .25 * Math.sin(time * 3);
+          g.strokeStyle = v.color;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(x + 22, 61, 31 + Math.sin(time * 3) * 2, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
         miniText(g, codon, x + 22, 56, '#e4f1ee', 'center', 9, 600);
         miniText(g, info[0], x + 22, 70, col, 'center', 7);
       }
@@ -2467,6 +2753,7 @@
       miniText(g, 'mutagens raise the rate', 374, 182, C.violet, 'right', 7);
       miniText(g, 'mutation is random, not directed', 200, 196, '#63868b', 'center', 7);
     } else if (key === 'cas9') {
+      const scan = Math.sin(time * .85) * 16;
       miniText(g, 'Cas9 + GUIDE RNA', 16, 16, '#e1efec', 'left', 10, 600);
       miniText(g, '5′-NGG-3′ PAM', 384, 16, C.gold, 'right', 8, 600);
       /* DNA */
@@ -2482,8 +2769,17 @@
       }
       miniText(g, 'gRNA spacer', 196, 88, C.violet, 'center', 7);
       /* Cas9 */
+      for (let k = 1; k <= 3; k += 1) {
+        g.save();
+        g.globalAlpha = .08 / k;
+        g.fillStyle = C.violet;
+        g.beginPath();
+        g.ellipse(200 + scan - k * 26, 127, 38, 30, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
       g.save();
-      g.translate(200, 127);
+      g.translate(200 + scan, 127);
       g.fillStyle = 'rgba(180,154,245,.18)';
       g.strokeStyle = 'rgba(180,154,245,.6)';
       g.lineWidth = 1.4;
@@ -2499,9 +2795,9 @@
       g.strokeStyle = C.violet; g.lineWidth = 2;
       g.beginPath(); g.moveTo(-12, -4); g.bezierCurveTo(16, -28, 32, 14, 52, -4); g.stroke();
       g.restore();
-      miniText(g, 'Cas9', 200, 64, '#e6dcff', 'center', 8, 600);
-      miniText(g, 'RuvC', 164, 108, '#d8caff', 'center', 6);
-      miniText(g, 'HNH', 236, 146, '#a9e5dc', 'center', 6);
+      miniText(g, 'Cas9', 200 + scan, 64, '#e6dcff', 'center', 8, 600);
+      miniText(g, 'RuvC', 164 + scan, 108, '#d8caff', 'center', 6);
+      miniText(g, 'HNH', 236 + scan, 146, '#a9e5dc', 'center', 6);
       miniText(g, 'PAM', 320, 92, C.gold, 'center', 7, 700);
       miniRoundRect(g, 308, 96, 32, 14, 3, 'rgba(241,189,99,.18)', 'rgba(241,189,99,.6)', 1);
       miniRoundRect(g, 16, 168, 368, 36, 4, 'rgba(9,31,44,.7)', 'rgba(157,201,207,.12)');
@@ -2533,6 +2829,17 @@
         g.moveTo(220, 132); g.lineTo(232, 120); g.moveTo(246, 132); g.lineTo(234, 120); g.stroke();
         g.restore();
         miniText(g, 'DSB', 233, 78, C.coral, 'center', 7, 700);
+        if (cutting) {
+          const burst = clamp((cycle - 1.4) / .8, 0, 1);
+          g.save();
+          g.globalAlpha = 1 - burst;
+          g.strokeStyle = C.coral;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(233, 113, 14 + burst * 30, 0, Math.PI * 2);
+          g.stroke();
+          g.restore();
+        }
       }
       if (repaired) {
         miniText(g, '+T', 233, 146, C.lime, 'center', 8, 700);
@@ -2541,7 +2848,7 @@
       /* Cas9 */
       if (!repaired) {
         g.save();
-        g.translate(150 + (cycle / 1.4) * 80, 113);
+        g.translate(150 + (cycle / 1.4) * 80, 113 + Math.sin(time * 4) * 2);
         g.fillStyle = 'rgba(180,154,245,.16)';
         g.strokeStyle = 'rgba(180,154,245,.55)';
         g.lineWidth = 1.3;
@@ -2556,8 +2863,6 @@
       miniText(g, 'error-prone repair → gene off', 374, 182, C.coral, 'right', 7);
       miniText(g, 'a knockout reveals what the gene normally does', 200, 196, '#63868b', 'center', 7);
     }
-    miniText(g, 'LIVE MECHANISM PREVIEW', 16, 204, '#3f5d64', 'left', 6);
-    miniText(g, CARD_META[key].title.toUpperCase(), 384, 204, '#54747c', 'right', 6);
   }
 
   function drawMiniArrow(g, x1, y1, x2, y2, color) {
@@ -2575,10 +2880,22 @@
 
   function initMiniCanvases() {
     miniCanvases = [...document.querySelectorAll('[data-mini]')].map((el) => {
-      el.width = 400;
-      el.height = 220;
+      if (!el.closest('.molecule-screen')) {
+        const screen = document.createElement('span');
+        screen.className = 'molecule-screen';
+        const bar = document.createElement('span');
+        bar.className = 'screen-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        bar.innerHTML = '<span class="screen-dot"></span>MOLECULAR VIEW';
+        el.parentNode.insertBefore(screen, el);
+        screen.appendChild(bar);
+        screen.appendChild(el);
+      }
+      el.width = 600;
+      el.height = 330;
       const g = el.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0);
+      drawMiniScene(g, el.dataset.mini, performance.now() / 1000);
       return { canvas: el, g, key: el.dataset.mini, visible: true };
     });
     if ('IntersectionObserver' in window) {
@@ -2594,7 +2911,7 @@
 
   let lastMini = 0;
   function miniFrame(now) {
-    if (now - lastMini > 42) {
+    if (now - lastMini > 30) {
       const time = now / 1000;
       miniCanvases.forEach(({ g, key, visible }) => {
         if (visible) drawMiniScene(g, key, time);
@@ -2677,6 +2994,20 @@
 
     DOM.playPause.addEventListener('click', togglePlay);
     DOM.reset.addEventListener('click', resetAll);
+
+    function setLabExpanded(open) {
+      DOM.simSection.classList.toggle('is-expanded', open);
+      document.body.classList.toggle('lab-expanded', open);
+      DOM.expandLab.setAttribute('aria-pressed', String(open));
+      DOM.expandLab.querySelector('.expand-label').textContent = open ? 'Exit full view' : 'Expand lab';
+      window.setTimeout(resizeCanvas, 60);
+    }
+    DOM.expandLab.addEventListener('click', () => {
+      setLabExpanded(!DOM.simSection.classList.contains('is-expanded'));
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && DOM.simSection.classList.contains('is-expanded')) setLabExpanded(false);
+    });
 
     DOM.speed.addEventListener('input', () => {
       state.speed = parseFloat(DOM.speed.value);

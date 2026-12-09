@@ -27,16 +27,16 @@ The page follows the HELIXLAB lesson rhythm: hook and objectives first, vocabula
 
 ## The simulation
 
-The canvas runs a continuous `requestAnimationFrame` loop and is drawn entirely with the Canvas 2D API at an internal resolution of 1600 × 800. Static layers are pre-rendered once to an offscreen canvas. Offscreen canvases are gated with an IntersectionObserver, the six mini-cards are throttled while the main stage is visible, and the particle budget is capped at 20, so the main simulator holds roughly 56–60 fps in Chromium after warm-up.
+The canvas runs a continuous `requestAnimationFrame` loop and is drawn entirely with the Canvas 2D API at an internal resolution of 1600 × 800. Static layers are pre-rendered once to an offscreen canvas. Offscreen canvases are gated with an IntersectionObserver, the six mini-cards are throttled while the main stage is visible, and the particle budget is capped at 20. The simulator now uses a wider, near-full-width stage and an **Expand lab** view that fills the browser window for projection or demonstration.
 
 ### Mode A · Mutation Sandbox (SL + HL)
 
 The sandbox shows twelve *HBB* codons as three aligned rows: the template strand (3′→5′), the coding strand (5′→3′) and mRNA (5′→3′), followed by codon boxes and a folding polypeptide chain.
 
-- Click any base on the coding strand to substitute it. The template strand, mRNA, codon table and polypeptide update together.
+- Click any base on the coding strand to substitute it. The template strand, mRNA, codon table and polypeptide update together. A moving scan line, pulsing sickle hotspot, larger codon boxes and a live codon beacon make the active site easy to follow.
 - Each change is classified as silent, missense, nonsense or frameshift, with the amino-acid change reported in the live readout.
 - Insert and delete tools shift the reading frame and visibly re-space every downstream codon.
-- The **Sickle-cell HBB preset** performs GAG → GTG at codon 6 (Glu → Val), switches the protein panel to HbS and shows deoxygenated haemoglobin polymers clumping inside a red blood cell.
+- The **Sickle-cell HBB preset** performs GAG → GTG at codon 6 (Glu → Val), switches the protein panel to HbS and shows deoxygenated haemoglobin polymers clumping inside a red blood cell. The mutation log adds a large DNA → mRNA → protein → cell consequence chain.
 - **Ionising / UV radiation** and **chemical mutagens** bombard the DNA with animated photons or adducts, create lesions and occasionally fix a mutation into the sequence.
 - Repair DNA restores the wild-type *HBB* fragment.
 
@@ -44,7 +44,7 @@ The sandbox shows twelve *HBB* codons as three aligned rows: the template strand
 
 The CRISPR scene shows the *HBB* locus with its PAM. Cas9 and a synthetic guide RNA scan the DNA, test the PAM, check the spacer for matches, and either cut or bounce away.
 
-- Select a 20-nucleotide target window on the canvas, or click the gRNA bases in the designer to cycle A, U, C and G.
+- Select a 20-nucleotide target window on the canvas, or click the gRNA bases in the designer to cycle A, U, C and G. A compact target ribbon shows the window coordinates, match count, moving scan marker and PAM status.
 - The PAM status and mismatch counter update live. A non-NGG PAM or a mismatched guide makes Cas9 bind, reject the site and bounce off without cutting.
 - A perfect match unzips the DNA and makes a blunt double-strand break three base pairs upstream of the PAM.
 - **NHEJ** repairs the break with a random +1, −1 or −4 indel, producing a frameshift and a gene knockout.
@@ -52,7 +52,7 @@ The CRISPR scene shows the *HBB* locus with its PAM. Cas9 and a synthetic guide 
 
 ### Six mechanism cards
 
-Base substitution, insertion/deletion frameshift, sickle-cell HbS polymerisation, mutagens and replication errors, the Cas9-gRNA complex, and PAM recognition leading to a DSB and knockout. Each card runs its own looping animation and loads its scenario into the main lab when clicked. The Cas9 scene adds an eased scan, a fading motion trail, a long bound pause, an expanding coral cut burst and a visible repair beat.
+Base substitution, insertion/deletion frameshift, sickle-cell HbS polymerisation, mutagens and replication errors, the Cas9-gRNA complex, and PAM recognition leading to a DSB and knockout. Each mechanism now has a large two-column live-view room with a framed screen, animated status dot and a 600 × 330 Canvas backing store, rather than a small thumbnail. Every room runs its own looping animation and loads its scenario into the main lab when clicked. The Cas9 scene adds an eased scan, a fading motion trail, a long bound pause, an expanding coral cut burst and a visible repair beat.
 
 ## Quick IB Check
 
@@ -64,7 +64,7 @@ A searchable bilingual glossary with English, Traditional Chinese (繁體中文)
 
 ## Controls
 
-- **Play / Pause** stops or resumes the animation; **Reset view** restores the current mode to its starting state. Switching between Mode A and Mode B plays a short fade-and-rise transition on the canvas.
+- **Play / Pause** stops or resumes the animation; **Reset view** restores the current mode to its starting state. Switching between Mode A and Mode B plays a short fade-and-rise transition on the canvas. **Expand lab** opens a full-window lab view; Escape returns to the page.
 - **Speed** ranges from 0.5× to 2× and scales the animation in real time.
 - **Level** switches between SL and HL. The CRISPR lab is HL-only and is locked in SL.
 - **Edit tool** selects substitution, insertion or deletion; the base picker chooses which nucleotide to insert.
