@@ -18,7 +18,7 @@
   const DISPLAY = '"Fraunces", Georgia, serif';
 
   const C = {
-    bg: '#05131f',
+    bg: '#082a2b',
     panel: 'rgba(8, 27, 41, .92)',
     line: 'rgba(157, 201, 207, .17)',
     ink: '#e8f3f2',
@@ -125,8 +125,8 @@
     {
       id: 'q1', level: 'sl', style: 'Paper 1B',
       q: 'In the HBB gene, the coding-strand triplet GAG becomes GTG. Which type of mutation is this?',
-      options: ['Silent', 'Missense', 'Nonsense', 'Frameshift'],
-      answer: 1,
+      options: ['Silent', 'Nonsense', 'Missense', 'Frameshift'],
+      answer: 2,
       why: 'GAG codes for glutamic acid and GTG codes for valine, so one amino acid is replaced. That is a missense substitution.'
     },
     {
@@ -146,23 +146,23 @@
       q: 'Which statement best explains why a base substitution can be silent?',
       options: [
         'DNA repair always reverses substitutions',
-        'The genetic code is degenerate: several codons can specify the same amino acid',
         'Introns are removed before translation',
-        'Substitutions never change the template strand'
+        'Substitutions never change the template strand',
+        'The genetic code is degenerate: several codons can specify the same amino acid'
       ],
-      answer: 1,
+      answer: 3,
       why: 'Because more than one codon can encode the same amino acid, a changed codon may still specify the same amino acid. The protein sequence is unchanged.'
     },
     {
       id: 'q4', level: 'hl', style: 'Paper 1B',
       q: 'What is the role of the 5′-NGG-3′ PAM in CRISPR-Cas9 editing?',
       options: [
-        'It is the sequence that the guide RNA is copied from',
         'It is a structural checkpoint that Cas9 must recognise before it cuts',
+        'It is the sequence that the guide RNA is copied from',
         'It codes for the Cas9 protein',
         'It seals the double-strand break by NHEJ'
       ],
-      answer: 1,
+      answer: 0,
       why: 'Cas9 recognises the PAM on the DNA next to the protospacer. Without a valid PAM the complex cannot license cleavage, even if the guide RNA matches.'
     },
     {
@@ -170,23 +170,23 @@
       q: 'A guide RNA has a 20-nucleotide spacer. Where does Cas9 cut the target DNA?',
       options: [
         'At the centre of the PAM',
-        'About 3 bp upstream of the PAM, on both strands',
         'At the 5′ end of the guide RNA',
+        'About 3 bp upstream of the PAM, on both strands',
         'Randomly within 100 bp of the target'
       ],
-      answer: 1,
+      answer: 2,
       why: 'The spacer base-pairs with the protospacer, positioning the HNH and RuvC domains to cut both strands about 3 bp upstream of the PAM.'
     },
     {
       id: 'q6', level: 'hl', style: 'Paper 2',
       q: 'Why is NHEJ usually chosen to make a gene knockout, while HDR is used to correct a mutation?',
       options: [
-        'NHEJ creates indels that disrupt the reading frame; HDR uses a donor template to replace the sequence precisely',
         'NHEJ only works in bacteria; HDR only works in humans',
+        'NHEJ creates indels that disrupt the reading frame; HDR uses a donor template to replace the sequence precisely',
         'HDR always creates frameshifts; NHEJ always restores the original sequence',
         'Both pathways produce identical repaired DNA'
       ],
-      answer: 0,
+      answer: 1,
       why: 'NHEJ joins ends with small random insertions or deletions, which can shift the frame and inactivate the gene. HDR copies information from a homologous donor, allowing a precise correction.'
     }
   ];
@@ -201,6 +201,7 @@
     starterReveal: $('#starterReveal'),
     keytermsGrid: $('#keytermsGrid'),
     simCanvas: $('#simCanvas'),
+    stage: $('#stage'),
     toast: $('#toast'),
     readoutDna: $('#readoutDna'),
     readoutCodon: $('#readoutCodon'),
@@ -270,6 +271,12 @@
     fps: 60,
     frames: 0,
     fpsT: 0,
+    stageVisible: true,
+    miniVisible: true,
+    lastMini: 0,
+    bgFx: true,
+    particleFx: true,
+    ripples: [],
     crispr: {
       dna: HBB_SICKLE,
       targetStart: 16,
@@ -277,6 +284,7 @@
       phase: 'idle',
       phaseT: 0,
       scanX: 120,
+      scanDir: 1,
       bounce: 0,
       cutFlash: 0,
       pathway: 'nhej',
@@ -707,7 +715,10 @@
     cr.phaseT += dt;
     if (cr.phase === 'scanning') {
       const dir = Math.sign(cutX - cr.scanX);
-      cr.scanX += dir * 750 * dt;
+      const distance = Math.abs(cutX - cr.scanX);
+      const scanSpeed = Math.max(240, Math.min(900, distance * 4.2));
+      cr.scanDir = dir || 1;
+      cr.scanX += dir * scanSpeed * dt;
       if (Math.abs(cutX - cr.scanX) < 8 || Math.sign(cutX - cr.scanX) !== dir) {
         cr.scanX = cutX;
         const mm = grnaMismatches();
@@ -741,15 +752,15 @@
         updateCrisprUI();
       }
     } else if (cr.phase === 'bound') {
-      if (cr.phaseT > .75) {
+      if (cr.phaseT > .9) {
         cr.phase = 'cutting';
         cr.phaseT = 0;
         cr.cutFlash = 1;
         updateCrisprUI();
       }
     } else if (cr.phase === 'cutting') {
-      cr.cutFlash = Math.max(0, 1 - cr.phaseT / .9);
-      if (cr.phaseT > .9) {
+      cr.cutFlash = Math.max(0, 1 - cr.phaseT / 1.05);
+      if (cr.phaseT > 1.05) {
         applyCrisprRepair();
         cr.phase = 'repairing';
         cr.phaseT = 0;
@@ -757,7 +768,7 @@
         updateReadout();
       }
     } else if (cr.phase === 'repairing') {
-      if (cr.phaseT > 1.35) {
+      if (cr.phaseT > 1.55) {
         cr.phase = 'done';
         cr.phaseT = 0;
         updateCrisprUI();
@@ -826,6 +837,10 @@
       toast('CRISPR-Cas9 is HL content — switched to HL.', 'violet');
     }
     state.mode = mode;
+    DOM.stage.classList.remove('is-switching');
+    void DOM.stage.offsetWidth;
+    DOM.stage.classList.add('is-switching');
+    setTimeout(() => DOM.stage.classList.remove('is-switching'), 430);
     $$('.mode-tab').forEach((tab) => {
       const active = tab.dataset.mode === mode;
       tab.classList.toggle('is-active', active);
@@ -936,8 +951,10 @@
   }
 
   function text(str, x, y, o = {}) {
+    const rawSize = o.size || 10;
+    const size = rawSize <= 11 ? rawSize * 1.25 : rawSize;
     ctx.save();
-    ctx.font = `${o.weight || 500} ${o.size || 10}px ${o.font || MONO}`;
+    ctx.font = `${o.weight || 500} ${size}px ${o.font || MONO}`;
     ctx.fillStyle = o.color || C.muted;
     ctx.textAlign = o.align || 'left';
     ctx.textBaseline = o.baseline || 'middle';
@@ -948,8 +965,9 @@
   }
 
   function measure(str, size = 10, font = MONO, weight = 500) {
+    const displaySize = size <= 11 ? size * 1.25 : size;
     ctx.save();
-    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.font = `${weight} ${displaySize}px ${font}`;
     const w = ctx.measureText(str).width;
     ctx.restore();
     return w;
@@ -1045,12 +1063,12 @@
     c.height = 800;
     const g = c.getContext('2d');
     const grad = g.createLinearGradient(0, 0, 0, 800);
-    grad.addColorStop(0, '#071d2b');
-    grad.addColorStop(.55, '#061825');
-    grad.addColorStop(1, '#05131f');
+    grad.addColorStop(0, '#0d3a3a');
+    grad.addColorStop(.55, '#0a2d2e');
+    grad.addColorStop(1, '#071f22');
     g.fillStyle = grad;
     g.fillRect(0, 0, 1600, 800);
-    g.strokeStyle = 'rgba(112, 183, 190, .045)';
+    g.strokeStyle = 'rgba(170, 230, 210, .05)';
     g.lineWidth = 1;
     for (let x = 0; x <= 1600; x += 40) {
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 800); g.stroke();
@@ -1059,12 +1077,12 @@
       g.beginPath(); g.moveTo(0, y); g.lineTo(1600, y); g.stroke();
     }
     const glow = g.createRadialGradient(700, 320, 40, 700, 320, 680);
-    glow.addColorStop(0, 'rgba(35, 128, 140, .13)');
+    glow.addColorStop(0, 'rgba(35, 160, 145, .17)');
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     g.fillStyle = glow;
     g.fillRect(0, 0, 1600, 800);
     const glow2 = g.createRadialGradient(1290, 620, 20, 1290, 620, 420);
-    glow2.addColorStop(0, 'rgba(120, 80, 170, .1)');
+    glow2.addColorStop(0, 'rgba(221, 106, 79, .075)');
     glow2.addColorStop(1, 'rgba(0, 0, 0, 0)');
     g.fillStyle = glow2;
     g.fillRect(0, 0, 1600, 800);
@@ -1075,14 +1093,20 @@
     if (!bgCache) bgCache = buildBgCache();
     ctx.drawImage(bgCache, 0, 0, 1600, 800);
 
-    for (let i = 0; i < 26; i += 1) {
+    const sweep = ((time * 52) % 1900) - 150;
+    ctx.fillStyle = 'rgba(82, 214, 199, .035)';
+    ctx.fillRect(sweep - 20, 0, 40, 800);
+    ctx.fillStyle = 'rgba(216, 242, 111, .1)';
+    ctx.fillRect(sweep, 0, 2, 800);
+
+    for (let i = 0; state.particleFx && i < 20; i += 1) {
       const x = (i * 227 + Math.sin(time * .18 + i) * 26) % 1600;
       const y = (i * 131 + Math.cos(time * .14 + i * 1.7) * 20) % 800;
       ctx.save();
-      ctx.globalAlpha = .1 + .12 * (Math.sin(time * .7 + i) * .5 + .5);
-      ctx.fillStyle = i % 3 === 0 ? C.violet : C.teal;
+      ctx.globalAlpha = .07 + .16 * (Math.sin(time * .7 + i) * .5 + .5);
+      ctx.fillStyle = i % 4 === 0 ? C.coral : i % 3 === 0 ? C.violet : C.teal;
       ctx.beginPath();
-      ctx.arc(x, y, 1.2 + (i % 2) * .8, 0, Math.PI * 2);
+      ctx.arc(x, y, 1.1 + (i % 3) * .8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1161,6 +1185,16 @@
     ctx.beginPath(); ctx.moveTo(A.seqX - 12, A.codingY - 18); ctx.lineTo(A.seqX + dna.length * A.sp, A.codingY - 18); ctx.stroke();
     ctx.strokeStyle = 'rgba(216,242,111,.22)';
     ctx.beginPath(); ctx.moveTo(A.seqX - 12, A.mrnaY + 18); ctx.lineTo(A.seqX + dna.length * A.sp, A.mrnaY + 18); ctx.stroke();
+    ctx.restore();
+
+    /* RNA polymerase gliding along the transcript */
+    const polX = A.seqX + ((time * 38) % (dna.length * A.sp));
+    ctx.save();
+    ctx.globalAlpha = .16;
+    ctx.fillStyle = C.lime;
+    ctx.beginPath(); ctx.arc(polX, A.mrnaY + 31, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = .9;
+    ctx.beginPath(); ctx.arc(polX, A.mrnaY + 31, 4.5 + Math.sin(time * 5) * 1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     /* bases */
@@ -1250,6 +1284,7 @@
     drawHoverTip();
     drawLesions(time);
     drawParticles(time);
+    drawRipples();
     drawPolypeptidePanel(1030, 100, 510, 390, protein, change, time);
     drawHaemoglobinPanel(1030, 505, 510, 245, time);
     drawMutationLog(66, 520, 930, 220, change);
@@ -1397,6 +1432,38 @@
         ctx.stroke();
         ctx.restore();
       }
+    });
+  }
+
+  function spawnRipple(x, y) {
+    state.ripples.push({ x, y, t: 0 });
+    if (state.ripples.length > 5) state.ripples.shift();
+  }
+
+  function updateRipples(dt) {
+    state.ripples = state.ripples.filter((ripple) => {
+      ripple.t += dt;
+      return ripple.t < .62;
+    });
+  }
+
+  function drawRipples() {
+    state.ripples.forEach((ripple) => {
+      const p = clamp(ripple.t / .62, 0, 1);
+      const radius = 8 + p * 54;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * .8;
+      ctx.strokeStyle = C.teal;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(ripple.x, ripple.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = (1 - p) * .3;
+      ctx.fillStyle = C.teal;
+      ctx.beginPath();
+      ctx.arc(ripple.x, ripple.y, radius * .55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     });
   }
 
@@ -1830,7 +1897,19 @@
 
     /* Cas9 */
     if (cr.phase !== 'idle') {
-      drawCas9Protein(cr.scanX + cr.bounce, BY, cr.phase, time);
+      if (cr.phase === 'scanning') {
+        ctx.save();
+        for (let k = 1; k <= 5; k += 1) {
+          const tx = cr.scanX - cr.scanDir * k * BSP * 1.15;
+          ctx.globalAlpha = .22 / k;
+          ctx.fillStyle = C.violet;
+          ctx.beginPath();
+          ctx.arc(tx, BY + Math.sin(time * 2.1 - k * .4) * 3, 20 - k * 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      drawCas9Protein(cr.scanX + cr.bounce, BY + Math.sin(time * 2.1) * 3, cr.phase, time);
     }
 
     /* cut */
@@ -1841,7 +1920,7 @@
 
     /* donor */
     if (cr.pathway === 'hdr' && (cr.phase === 'repairing' || cr.phase === 'done')) {
-      const progress = cr.phase === 'repairing' ? clamp(cr.phaseT / 1.2, 0, 1) : 1;
+      const progress = cr.phase === 'repairing' ? clamp(cr.phaseT / 1.55, 0, 1) : 1;
       drawDonorTemplate(BX + (t.start + 1) * BSP, 530, 620, progress);
     }
 
@@ -1868,11 +1947,12 @@
     drawRepairPanel(64, 585, 760, 190, t, cr);
     drawGlobinPanel(842, 585, 694, 190, cr, time);
     drawParticles(time);
+    drawRipples();
   }
 
   function drawCas9Protein(x, y, phase, time) {
     const bound = ['bound', 'cutting', 'repairing', 'done'].includes(phase);
-    const alpha = phase === 'scanning' ? .55 : .92;
+    const alpha = phase === 'scanning' ? .7 + .12 * (Math.sin(time * 4) * .5 + .5) : .92;
     const scale = bound ? 1.02 : .94;
     ctx.save();
     ctx.translate(x, y);
@@ -1956,6 +2036,22 @@
 
   function drawCutSite(x, top, bot, flash) {
     const a = Math.max(.25, flash);
+    if (flash > .01) {
+      ctx.save();
+      ctx.globalAlpha = flash * .85;
+      ctx.strokeStyle = C.coral;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, (top + bot) / 2, 16 + (1 - flash) * 40, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = flash * .5;
+      ctx.strokeStyle = C.lime;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, (top + bot) / 2, 10 + (1 - flash) * 58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.globalAlpha = a;
     glowCircle(x, (top + bot) / 2, 46, C.coral, .4);
@@ -2635,6 +2731,7 @@
 
     DOM.simCanvas.addEventListener('click', (e) => {
       const p = pointerWorld(e);
+      spawnRipple(p.x, p.y);
       if (state.mode === 'sandbox') {
         const i = Math.round((p.x - A.seqX) / A.sp);
         if (i >= 0 && i < state.dna.length && p.y > 130 && p.y < 440) applyTool(i);
@@ -2757,20 +2854,42 @@
 
   let lastFrame = performance.now();
 
+  function initVisibilityGating() {
+    if (!('IntersectionObserver' in window)) return;
+    const stageObserver = new IntersectionObserver((entries) => {
+      state.stageVisible = entries.some((entry) => entry.isIntersecting);
+    }, { rootMargin: '120px 0px' });
+    stageObserver.observe(DOM.stage);
+
+    const moleculeSection = $('.molecule-section');
+    if (moleculeSection) {
+      const miniObserver = new IntersectionObserver((entries) => {
+        state.miniVisible = entries.some((entry) => entry.isIntersecting);
+      }, { rootMargin: '0px' });
+      miniObserver.observe(moleculeSection);
+    }
+  }
+
   function loop(now) {
     const raw = Math.min((now - lastFrame) / 1000, .06);
     lastFrame = now;
     const dt = state.playing ? raw * state.speed : 0;
     state.time += dt;
+    updateRipples(raw);
     if (state.playing) {
       updateParticles(dt);
       updateCrispr(dt);
     }
     if (!state.noDraw) {
-      beginFrame();
-      if (state.mode === 'sandbox') drawSandbox(state.time);
-      else drawCrispr(state.time);
-      miniFrame(now);
+      if (state.stageVisible) {
+        beginFrame();
+        if (state.mode === 'sandbox') drawSandbox(state.time);
+        else drawCrispr(state.time);
+      }
+      if (state.miniVisible && !state.stageVisible && now - state.lastMini > 32) {
+        miniFrame(now);
+        state.lastMini = now;
+      }
     }
 
     state.frames += 1;
@@ -2779,7 +2898,9 @@
       state.fps = Math.round(state.frames / state.fpsT);
       state.frames = 0;
       state.fpsT = 0;
-      DOM.statusText.textContent = `${state.fps} FPS · ${state.mode === 'sandbox' ? 'SANDBOX LIVE' : 'CRISPR LIVE'}`;
+      DOM.statusText.textContent = state.fps >= 55
+        ? `${state.fps} FPS · LIVE`
+        : `LIVE · ${state.mode === 'sandbox' ? 'SANDBOX' : 'CRISPR'}`;
     }
     requestAnimationFrame(loop);
   }
@@ -2791,6 +2912,7 @@
   function init() {
     resizeCanvas();
     initMiniCanvases();
+    initVisibilityGating();
     renderKeyterms();
     renderQuiz();
     renderGlossary();

@@ -2,7 +2,7 @@
 
 An interactive HTML5 Canvas lesson for the IB Biology (first assessment 2025) syllabus, Topic D1.3. Students mutate a real fragment of the human *HBB* gene, follow the consequence from DNA to mRNA to protein, then design a CRISPR-Cas9 edit and choose how the cell repairs the break.
 
-The design language follows the HELIXLAB template used by the D1.1 DNA Replication and D1.2 Protein Synthesis modules. This is a separate repository; the template is not modified.
+The design language follows the HELIXLAB template used by the D1.1 DNA Replication and D1.2 Protein Synthesis modules. This is a separate repository; the template is not modified. The 2026 redesign moves the page from a dark palette to a bright editorial system: warm ivory paper, mint panels, forest-teal ink, lime highlights and coral accents. Reading copy is set at 22 px, display headings use Fraunces, and instrument panels use DM Mono for a lab-notebook feel.
 
 ## Live site
 
@@ -13,21 +13,21 @@ The design language follows the HELIXLAB template used by the D1.1 DNA Replicati
 
 The page follows the HELIXLAB lesson rhythm: hook and objectives first, vocabulary next, then the simulator, the mechanism gallery, assessment, and revision.
 
-1. **Photographic header** with a colour-treated DNA helix image and the lesson framing.
+1. **Editorial hero** with a transparent DNA helix illustration, a malaria blood-smear specimen, floating base chips, a PAM badge and a GAG → GTG data card.
 2. **Starter hook** with the exact sickle-cell/malaria question and a Reveal key idea button.
 3. **What / Why / How objectives** covering mutation types at SL and CRISPR-Cas9 at HL.
 4. **D1.3 key terms · 關鍵術語** horizontal rail of bilingual terms.
 5. **Canvas simulator** with two modes, live readout and a full control deck.
 6. **Six mechanism cards**, each with a looping mini-canvas and an SL or HL badge.
 7. **Quick IB Check**: six auto-graded questions with instant markscheme feedback.
-8. **Visual atlas**: three sourced photographs and diagrams.
+8. **Visual atlas**: five sourced photographs and diagrams, including haemoglobin structure and a *Plasmodium falciparum* smear.
 9. **Plenary exit ticket** with three model-answer reveals.
 10. **Bilingual glossary** with live search and All / SL / HL filters.
 11. **Creator credit** for Ms. Joyce Ho.
 
 ## The simulation
 
-The canvas runs a continuous `requestAnimationFrame` loop and is drawn entirely with the Canvas 2D API at an internal resolution of 1600 × 800. Static layers are pre-rendered once to an offscreen canvas, which keeps the animation at 60 fps.
+The canvas runs a continuous `requestAnimationFrame` loop and is drawn entirely with the Canvas 2D API at an internal resolution of 1600 × 800. Static layers are pre-rendered once to an offscreen canvas. Offscreen canvases are gated with an IntersectionObserver, the six mini-cards are throttled while the main stage is visible, and the particle budget is capped at 20, so the main simulator holds roughly 56–60 fps in Chromium after warm-up.
 
 ### Mode A · Mutation Sandbox (SL + HL)
 
@@ -52,11 +52,11 @@ The CRISPR scene shows the *HBB* locus with its PAM. Cas9 and a synthetic guide 
 
 ### Six mechanism cards
 
-Base substitution, insertion/deletion frameshift, sickle-cell HbS polymerisation, mutagens and replication errors, the Cas9-gRNA complex, and PAM recognition leading to a DSB and knockout. Each card runs its own looping animation and loads its scenario into the main lab when clicked.
+Base substitution, insertion/deletion frameshift, sickle-cell HbS polymerisation, mutagens and replication errors, the Cas9-gRNA complex, and PAM recognition leading to a DSB and knockout. Each card runs its own looping animation and loads its scenario into the main lab when clicked. The Cas9 scene adds an eased scan, a fading motion trail, a long bound pause, an expanding coral cut burst and a visible repair beat.
 
 ## Quick IB Check
 
-Six questions (three SL and three HL) mix Paper 1B and Paper 2 styles. They cover sickle-cell base changes, frameshift consequences, the degenerate genetic code, and the roles of Cas9, the guide RNA and the PAM. Answers are marked instantly with a markscheme explanation and a score out of six.
+Six questions (three SL and three HL) mix Paper 1B and Paper 2 styles. They cover sickle-cell base changes, frameshift consequences, the degenerate genetic code, and the roles of Cas9, the guide RNA and the PAM. Answers are marked instantly with a markscheme explanation and a score out of six. Correct options are deliberately distributed across the paper: C, B, D, A, C, B.
 
 ## Glossary
 
@@ -64,7 +64,7 @@ A searchable bilingual glossary with English, Traditional Chinese (繁體中文)
 
 ## Controls
 
-- **Play / Pause** stops or resumes the animation; **Reset view** restores the current mode to its starting state.
+- **Play / Pause** stops or resumes the animation; **Reset view** restores the current mode to its starting state. Switching between Mode A and Mode B plays a short fade-and-rise transition on the canvas.
 - **Speed** ranges from 0.5× to 2× and scales the animation in real time.
 - **Level** switches between SL and HL. The CRISPR lab is HL-only and is locked in SL.
 - **Edit tool** selects substitution, insertion or deletion; the base picker chooses which nucleotide to insert.
@@ -73,7 +73,7 @@ A searchable bilingual glossary with English, Traditional Chinese (繁體中文)
 
 ## Responsive behaviour
 
-The layout is tested at 1440 px, 1024 px, 768 px and 390 px. Below 760 px the canvas becomes a 760 × 380 stage that scrolls horizontally inside the page, with a visible swipe hint. Page-level horizontal overflow is prevented at phone widths.
+The layout is tested at 1440 px, 1024 px, 768 px and 390 px. The sticky header simplifies itself at narrower widths: the lesson subtitle is hidden below 1520 px, the live status below 980 px, and the Glossary link below 1120 px, so the navigation never wraps. Below 760 px the canvas becomes a 760 × 380 stage that scrolls horizontally inside the page, with a visible swipe hint. Page-level horizontal overflow is prevented at phone widths.
 
 ## Local preview
 
@@ -100,8 +100,10 @@ This is a static site with no build step. Vercel serves `index.html` from the re
 - Syllabus framing: IB Biology Guide, first assessment 2025, D1.3.
 - Design template: [biology-JH/dna-replication](https://github.com/biology-JH/dna-replication), separate project, unchanged.
 - Lesson design and creator credit: Ms. Joyce Ho.
-- Header artwork: [Nicola Narracci on Pexels](https://www.pexels.com/photo/abstract-visual-representation-of-dna-helix-35967917/), Pexels license, colour-treated.
+- DNA helix artwork: [TheBartgry, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:DNA_Overview2.png), CC BY-SA, optimised to WebP.
 - CRISPR-Cas9 schematic: [Ye, Yang & Rao, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:The_schematic_diagram_of_CRISPR-Cas9.webp), CC BY 4.0.
 - Sickle-cell blood smear: [Dr Graham Beards, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sickle_cells_in_blood.jpg), CC BY-SA 4.0.
 - Mutation types diagram: [Jonsta247, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Deletion_Insertion_Substitution-en.svg), CC BY-SA 4.0.
+- Haemoglobin ribbon diagram: [Richard Wheeler (Zephyris), Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1GZX_Haemoglobin.png), CC BY-SA 3.0, optimised to WebP.
+- Malaria gametocyte smear: [CDC / Dr. Mae Melvin, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Plasmodium_falciparum_01.png), public domain, optimised to WebP.
 - All simulation graphics are drawn at runtime with the Canvas 2D API.

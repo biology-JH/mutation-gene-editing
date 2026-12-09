@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#05131f">
+  <meta name="theme-color" content="#f6f2e8">
   <meta name="description" content="Interactive IB Biology D1.3 lab: mutate HBB live, watch mRNA and polypeptide consequences, then design a CRISPR-Cas9 guide RNA, test the PAM, cut DNA and choose NHEJ or HDR repair.">
   <meta property="og:title" content="Mutation &amp; Gene Editing Lab · IB Biology D1.3">
   <meta property="og:description" content="A playable mutation sandbox and CRISPR-Cas9 editing bench with lesson framing, animated mechanism cards, an auto-graded IB check and a bilingual glossary.">
@@ -24,12 +24,12 @@
   <div class="app-shell">
     <header class="top-hud">
       <a class="brand" href="/" aria-label="Mutation and Gene Editing Lab home">
-        <img src="/assets/helix-mark.svg" alt="">
-        <span>HELIX<span>LAB</span></span>
+        <span class="brand-mark"><img src="/assets/helix-mark.svg" alt=""></span>
+        <span class="brand-word">HELIX<span>LAB</span></span>
       </a>
       <div class="lesson-title">
-        <span>IB BIOLOGY D1.3</span>
-        <strong>MUTATION &amp; GENE EDITING</strong>
+        <span>IB BIOLOGY · 2025</span>
+        <strong>D1.3 MUTATION &amp; GENE EDITING</strong>
       </div>
       <nav class="lesson-nav" aria-label="Lesson sections">
         <a href="#objectives">Objectives</a>
@@ -46,18 +46,45 @@
     </header>
 
     <section class="lesson-brief" id="objectives">
-      <div class="brief-intro">
-        <div class="brief-title">
-          <p class="eyebrow">IB BIOLOGY 2025 · D1.3 · INTERACTIVE LAB</p>
-          <h1>Mutation and gene editing,<br><em>one base at a time.</em></h1>
+      <div class="hero-panel">
+        <div class="hero-copy">
+          <div class="hero-eyebrow-row">
+            <p class="eyebrow">IB BIOLOGY 2025 · D1.3 · INTERACTIVE LAB</p>
+            <span class="hero-pill">SL + HL</span>
+          </div>
+          <h1>Mutation &amp;<br class="hero-break"><em>gene editing.</em><span class="hero-subline">One base at a time.</span></h1>
+          <p class="hero-lede">Change one letter of <em>HBB</em> and a red blood cell bends. Design one guide RNA and Cas9 cuts exactly where you point.</p>
+          <div class="hero-actions">
+            <a class="hero-cta" href="#simulator">Enter the live lab <span aria-hidden="true">→</span></a>
+            <a class="hero-link" href="#keyterms">Jump to key terms <span aria-hidden="true">↓</span></a>
+          </div>
+          <ul class="hero-badges" aria-label="Lab features">
+            <li>60 fps canvas</li>
+            <li>Six animated mechanisms</li>
+            <li>Bilingual glossary</li>
+          </ul>
         </div>
+
         <figure class="hero-visual">
-          <img src="/assets/dna-hero.jpg" alt="A luminous teal DNA double helix made of particles against a dark background" width="2000" height="1125" fetchpriority="high">
-          <figcaption class="hero-overlay">
-            <span class="hero-kicker">THE MOLECULAR EDIT</span>
-            <p class="brief-copy">Change one letter of <em>HBB</em> and a red blood cell bends. Design one guide RNA and Cas9 cuts exactly where you point.</p>
-            <span class="hero-credit">Header image: Nicola Narracci / Pexels · colour-treated</span>
-          </figcaption>
+          <div class="hero-art">
+            <span class="hero-halo" aria-hidden="true"></span>
+            <img class="hero-dna" src="/assets/dna-helix.webp" alt="Illustration of a DNA double helix" width="326" height="900" fetchpriority="high">
+            <span class="base-float base-a" aria-hidden="true">A</span>
+            <span class="base-float base-t" aria-hidden="true">T</span>
+            <span class="base-float base-c" aria-hidden="true">C</span>
+            <span class="base-float base-g" aria-hidden="true">G</span>
+            <span class="hero-pam" aria-hidden="true">5′-NGG-3′ · PAM</span>
+            <div class="hero-data-card">
+              <span>HBB · codon 6</span>
+              <strong>GAG → GTG</strong>
+              <small>Glu → Val · HbS</small>
+            </div>
+            <figure class="hero-specimen">
+              <img src="/assets/malaria-smear.webp" alt="Blood smear with Plasmodium falciparum gametocytes" width="710" height="476" loading="lazy">
+              <figcaption>Real blood smear · CDC</figcaption>
+            </figure>
+          </div>
+          <figcaption class="hero-caption">DNA structure: TheBartgry / Wikimedia Commons, CC BY-SA. Malaria smear: CDC / Dr. Mae Melvin, public domain.</figcaption>
         </figure>
       </div>
 
@@ -362,6 +389,24 @@
             <strong>Three ways to change a sequence.</strong> Deletions and insertions alter the reading frame; substitutions swap one base. Diagram: <a href="https://commons.wikimedia.org/wiki/File:Deletion_Insertion_Substitution-en.svg" target="_blank" rel="noopener">Jonsta247, CC BY-SA 4.0</a>.
           </figcaption>
         </figure>
+
+        <figure class="atlas-figure atlas-hemoglobin">
+          <div class="atlas-image-wrap is-light">
+            <img src="/assets/hemoglobin.webp" alt="Ribbon diagram of a haemoglobin molecule showing its four globin subunits and haem groups" width="900" height="900" loading="lazy">
+          </div>
+          <figcaption>
+            <strong>Haemoglobin, the oxygen carrier.</strong> Two α and two β globin subunits each hold a haem group. The HBB mutation changes β-globin at position 6, creating the sticky HbS surface. Structure: <a href="https://commons.wikimedia.org/wiki/File:1GZX_Haemoglobin.png" target="_blank" rel="noopener">Richard Wheeler (Zephyris), CC BY-SA 3.0</a>.
+          </figcaption>
+        </figure>
+
+        <figure class="atlas-figure atlas-malaria">
+          <div class="atlas-image-wrap is-light">
+            <img src="/assets/malaria-smear.webp" alt="Blood smear containing Plasmodium falciparum gametocytes inside red blood cells" width="710" height="476" loading="lazy">
+          </div>
+          <figcaption>
+            <strong>Why the allele survives.</strong> In malaria-endemic regions, HbS heterozygotes have some protection against severe <em>Plasmodium falciparum</em> malaria. That heterozygote advantage helps keep the sickle allele in the population. Micrograph: <a href="https://commons.wikimedia.org/wiki/File:Plasmodium_falciparum_01.png" target="_blank" rel="noopener">CDC / Dr. Mae Melvin, public domain</a>.
+          </figcaption>
+        </figure>
       </div>
     </section>
 
@@ -439,7 +484,7 @@
         <strong>HELIXLAB</strong>
         <span>IB Biology D1.3 · Mutation and gene editing</span>
       </div>
-      <p>Canvas simulation + structured SL/HL revision. Built as a separate project; the D1.1 and D1.2 modules are unchanged.</p>
+      <p>Canvas simulation + structured SL/HL revision. Imagery from Wikimedia Commons and the CDC; full credits in the atlas and README. Built as a separate project.</p>
     </footer>
   </div>
 
