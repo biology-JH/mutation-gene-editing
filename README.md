@@ -42,11 +42,12 @@ The sandbox shows twelve *HBB* codons as three aligned rows: the template strand
 
 ### Mode B · CRISPR-Cas9 Lab (HL focus)
 
-The CRISPR scene shows the *HBB* locus with its PAM. Cas9 and a synthetic guide RNA scan the DNA, test the PAM, check the spacer for matches, and either cut or bounce away.
+The CRISPR scene is now a four-step visual argument: **find target → check PAM → cut both strands → repair**. The main scene zooms to a 32-base window around the target so the coding strand, template strand, guide pairing, PAM and cut site stay legible. A full-locus navigator below the ladder lets students jump to any target position in one click.
 
-- Select a 20-nucleotide target window on the canvas, or click the gRNA bases in the designer to cycle A, U, C and G. A compact target ribbon shows the window coordinates, match count, moving scan marker and PAM status.
-- The PAM status and mismatch counter update live. A non-NGG PAM or a mismatched guide makes Cas9 bind, reject the site and bounce off without cutting.
-- A perfect match unzips the DNA and makes a blunt double-strand break three base pairs upstream of the PAM.
+- A compact Cas9 clamp sits above the DNA instead of covering the bases. The violet guide RNA is drawn base-by-base across the 20-nt target; mismatches turn coral.
+- A large **PAM checkpoint** card magnifies the last six target bases plus the three PAM bases, marks the cut between them and shows the 3 bp distance. A non-NGG PAM or a mismatched guide makes Cas9 reject the site and bounce away without cutting.
+- The **double-strand break** card and the ladder show the break directly: both backbones open, the cut base pair disappears, red broken ends appear, and a labelled blunt DSB sits three base pairs upstream of the PAM.
+- After cleavage, the PAM card freezes the checkpoint that licensed the cut and the ladder marks the region as an edited site, avoiding the misleading impression that a successful edit has failed the PAM check.
 - **NHEJ** repairs the break with a random +1, −1 or −4 indel, producing a frameshift and a gene knockout.
 - **HDR** uses a donor template to restore codon 6 to GAG, correcting the sickle-cell mutation.
 

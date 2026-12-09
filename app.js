@@ -460,11 +460,11 @@
       if (cr.result) {
         const rejected = cr.result.kind === 'reject';
         DOM.readoutDna.textContent = rejected ? cr.result.title : `${cr.result.title} · ${cr.pathway.toUpperCase()}`;
-        DOM.readoutCodon.textContent = rejected ? 'No cut · repair pathway not used' : `Cut at base ${t.cut + 1} · 3 bp upstream of PAM`;
+        DOM.readoutCodon.textContent = rejected ? 'No cut · repair pathway not used' : `Cut base ${t.cut + 1} · 3 bp from PAM`;
         DOM.readoutProtein.textContent = cr.result.text;
       } else {
         DOM.readoutDna.textContent = `Target ${t.start + 1}–${t.start + 20} · PAM ${t.pam || '—'}${t.pamValid ? ' ✓' : ' ✗'}`;
-        DOM.readoutCodon.textContent = `Cut at base ${t.cut + 1} · 3 bp upstream of PAM`;
+        DOM.readoutCodon.textContent = `Cut base ${t.cut + 1} · 3 bp from PAM`;
         DOM.readoutProtein.textContent = mm.length ? `${mm.length} guide mismatch${mm.length > 1 ? 'es' : ''} · Cas9 cannot commit` : 'Ready · guide matches the target';
       }
       DOM.readoutTag.textContent = cr.result
@@ -552,6 +552,31 @@
     const pam = dna.slice(start + 20, start + 23);
     const pamValid = pam.length === 3 && /^[ACGT]GG$/.test(pam);
     return { start, protospacer, pam, pamValid, cut: start + 17 };
+  }
+
+  function checkpointTarget() {
+    const cr = state.crispr;
+    const live = crisprTarget();
+    const frozen = cr.cutSnapshot && (['cutting', 'repairing', 'done'].includes(cr.phase) || cr.result);
+    if (frozen) {
+      const s = cr.cutSnapshot;
+      return {
+        start: s.start,
+        protospacer: s.dna.slice(s.start, s.start + 20),
+        pam: s.pam,
+        pamValid: s.pamValid,
+        cut: s.cut,
+        dna: s.dna,
+        mm: s.mm || []
+      };
+    }
+    return { ...live, dna: cr.dna, mm: grnaMismatches() };
+  }
+
+  function crisprView(t, seqLen) {
+    const viewLen = 32;
+    const start = clamp(t.start - 6, 0, Math.max(0, seqLen - viewLen));
+    return { start, end: Math.min(seqLen, start + viewLen) };
   }
 
   function defaultGrna(start) {
@@ -713,16 +738,17 @@
   function updateCrispr(dt) {
     const cr = state.crispr;
     const t = crisprTarget();
-    const cutX = BX + t.cut * BSP;
+    const view = crisprView(t, cr.dna.length);
+    const scanTargetX = BX + (t.start + 9.5 - view.start) * BSP;
     cr.phaseT += dt;
     if (cr.phase === 'scanning') {
-      const dir = Math.sign(cutX - cr.scanX);
-      const distance = Math.abs(cutX - cr.scanX);
+      const dir = Math.sign(scanTargetX - cr.scanX);
+      const distance = Math.abs(scanTargetX - cr.scanX);
       const scanSpeed = Math.max(240, Math.min(900, distance * 4.2));
       cr.scanDir = dir || 1;
       cr.scanX += dir * scanSpeed * dt;
-      if (Math.abs(cutX - cr.scanX) < 8 || Math.sign(cutX - cr.scanX) !== dir) {
-        cr.scanX = cutX;
+      if (Math.abs(scanTargetX - cr.scanX) < 8 || Math.sign(scanTargetX - cr.scanX) !== dir) {
+        cr.scanX = scanTargetX;
         const mm = grnaMismatches();
         if (!t.pamValid) {
           cr.phase = 'bouncing';
@@ -739,7 +765,7 @@
         } else {
           cr.phase = 'bound';
           cr.phaseT = 0;
-          cr.cutSnapshot = { mm: [], pam: t.pam, pamValid: true };
+          cr.cutSnapshot = { mm: [], pam: t.pam, pamValid: true, dna: cr.dna, start: t.start, cut: t.cut };
         }
         updateCrisprUI();
         updateReadout();
@@ -754,15 +780,15 @@
         updateCrisprUI();
       }
     } else if (cr.phase === 'bound') {
-      if (cr.phaseT > .9) {
+      if (cr.phaseT > 1.4) {
         cr.phase = 'cutting';
         cr.phaseT = 0;
         cr.cutFlash = 1;
         updateCrisprUI();
       }
     } else if (cr.phase === 'cutting') {
-      cr.cutFlash = Math.max(0, 1 - cr.phaseT / 1.05);
-      if (cr.phaseT > 1.05) {
+      cr.cutFlash = Math.max(0, 1 - cr.phaseT / 1.35);
+      if (cr.phaseT > 1.6) {
         applyCrisprRepair();
         cr.phase = 'repairing';
         cr.phaseT = 0;
@@ -770,7 +796,7 @@
         updateReadout();
       }
     } else if (cr.phase === 'repairing') {
-      if (cr.phaseT > 1.55) {
+      if (cr.phaseT > 1.8) {
         cr.phase = 'done';
         cr.phaseT = 0;
         updateCrisprUI();
@@ -795,16 +821,24 @@
     DOM.pamStatus.style.color = pamValid ? C.gold : C.coral;
     DOM.mismatchCount.textContent = `${mm.length} / 20`;
     DOM.mismatchCount.style.color = mm.length ? C.coral : C.teal;
-    DOM.cutStatus.textContent = `base ${t.cut + 1} · 3 bp upstream`;
+    DOM.cutStatus.textContent = `base ${t.cut + 1} · −3 bp`;
     let note;
     if (cr.result) {
       note = `${cr.result.title} · ${cr.result.text}`;
     } else if (!pamValid) {
-      note = `PAM is ${pam || 'missing'} — Cas9 requires 5′-NGG-3′. Click another base on the canvas to move the window.`;
+      note = `STEP 2 BLOCKED · PAM is ${pam || 'missing'}, not 5′-NGG-3′. Cas9 cannot license a cut. Click another base to move the window.`;
     } else if (mm.length) {
-      note = `${mm.length} mismatch${mm.length > 1 ? 'es' : ''} in the spacer. Click a guide base to cycle A → U → C → G and repair the pair.`;
+      note = `STEP 2 BLOCKED · ${mm.length} guide mismatch${mm.length > 1 ? 'es' : ''}. Click a guide base to cycle A → U → C → G and restore pairing.`;
+    } else if (cr.phase === 'scanning') {
+      note = 'STEP 1 · Cas9 scans the DNA for the 20-nt guide target.';
+    } else if (cr.phase === 'bound') {
+      note = `STEP 2 PASSED · PAM ${pam} is valid and the guide matches 20/20. Cas9 is licensed; the blunt cut follows 3 bp upstream.`;
+    } else if (cr.phase === 'cutting') {
+      note = 'STEP 3 · HNH and RuvC cut both strands 3 bp upstream of the PAM, making a blunt double-strand break (DSB).';
+    } else if (cr.phase === 'repairing') {
+      note = cr.pathway === 'nhej' ? 'STEP 4 · NHEJ joins the broken ends and usually leaves a small indel.' : 'STEP 4 · HDR uses the donor template to replace the broken sequence with GAG.';
     } else {
-      note = 'Perfect 20/20 match next to a valid PAM. Run Cas9 to cut 3 bp upstream and choose a repair pathway.';
+      note = 'STEP 1 · Click the DNA to set a 20-nt target. The PAM is checked next; only AGG, CGG or TGG licenses a cut.';
     }
     DOM.grnaNote.textContent = note;
     DOM.grnaNote.style.color = cr.result ? (cr.result.tone === 'good' ? C.teal : C.coral) : !pamValid ? C.coral : mm.length ? C.gold : C.teal;
@@ -1966,402 +2000,694 @@
      Mode B · CRISPR-Cas9 Lab
      ======================================================================== */
 
-  const BX = 120;
-  const BSP = 35;
-  const BY = 340;
+  const BX = 110;
+  const BSP = 28;
+  const NAV = { x: 110, y: 524, w: 760, h: 12 };
 
   function drawCrispr(time) {
     drawBackground(time);
     const cr = state.crispr;
-    const t = crisprTarget();
-    const mm = grnaMismatches();
+    const t = checkpointTarget();
+    const mm = t.mm;
     const running = ['scanning', 'bound', 'cutting', 'repairing'].includes(cr.phase);
 
     pill('MODE B · CRISPR-CAS9 LAB', 60, 38, { color: C.violet, border: 'rgba(180,154,245,.35)' });
-    text('HBB-SICKLE LOCUS · REWRITE CODON 6', 60, 70, { size: 29, color: '#f0faf7', font: DISPLAY, weight: 500 });
-    text('Click the DNA to choose a 20-nt target window · the PAM must be 5′-NGG-3′ · the cut is 3 bp upstream', 60, 98, { size: 11, color: '#9fc0c0' });
-    pill(`PAM ${t.pam || '—'}`, 1536, 38, { align: 'right', color: t.pamValid ? C.gold : C.coral, border: t.pamValid ? 'rgba(241,189,99,.4)' : 'rgba(239,129,105,.45)' });
-    pill(`gRNA ${20 - mm.length}/20`, 1536, 70, { align: 'right', color: mm.length ? C.coral : C.violet, border: mm.length ? 'rgba(239,129,105,.4)' : 'rgba(180,154,245,.35)' });
-    drawTargetRibbon(time, t, mm);
+    text('HBB-SICKLE LOCUS · REWRITE CODON 6', 60, 70, { size: 27, color: '#f0faf7', font: DISPLAY, weight: 500 });
+    text('Click the DNA to choose a 20-nt target · Cas9 checks the PAM before it cuts both strands', 60, 98, { size: 10, color: '#9fc0c0' });
+    pill(`PAM ${t.pam || '—'}`, 1540, 38, { align: 'right', color: t.pamValid ? C.gold : C.coral, border: t.pamValid ? 'rgba(241,189,99,.4)' : 'rgba(239,129,105,.45)' });
+    pill(`gRNA ${20 - mm.length}/20`, 1540, 70, { align: 'right', color: mm.length ? C.coral : C.violet, border: mm.length ? 'rgba(239,129,105,.4)' : 'rgba(180,154,245,.35)' });
+
+    drawCrisprStepper(t, cr, mm);
+    drawPamGate(t, cr);
+
+    panel(60, 180, 970, 380, 'MOLECULAR CUT SCENE · HBB LOCUS', C.violet);
+    text('HBB · zoomed target window', 1012, 200, { size: 6.3, color: '#638187', align: 'right', letterSpacing: .5 });
 
     const seqLen = cr.dna.length;
-    const endX = BX + (seqLen - 1) * BSP;
+    const view = crisprView(t, seqLen);
+    const visibleLen = view.end - view.start;
+    const endX = BX + (visibleLen - 1) * BSP;
+    const topY = 334;
+    const botY = 438;
+    const baseTopY = 356;
+    const baseBotY = 416;
+    const cutIndex = t.start + 17;
+    const cutX = BX + (cutIndex - view.start) * BSP;
+    const gap = cr.phase === 'cutting';
+    const gapHalf = 18;
+    const edited = ['repairing', 'done'].includes(cr.phase);
 
-    /* selection bands */
-    const bandX = BX + t.start * BSP - BSP * .45;
-    const bandW = 20 * BSP;
-    const pamX = BX + (t.start + 20) * BSP - BSP * .45;
-    const pamW = 3 * BSP;
+    /* target + PAM bands */
+    const bandX = BX + (t.start - view.start) * BSP - BSP * .5;
+    const targetEnd = Math.min(seqLen, t.start + 20);
+    const pamEnd = Math.min(seqLen, t.start + 23);
+    const bandW = (targetEnd - t.start) * BSP;
+    const pamX = BX + (t.start + 20 - view.start) * BSP - BSP * .5;
+    const pamW = Math.max(0, (pamEnd - targetEnd) * BSP);
     ctx.save();
-    ctx.fillStyle = t.pamValid ? 'rgba(82,214,199,.08)' : 'rgba(239,129,105,.08)';
-    ctx.strokeStyle = t.pamValid ? 'rgba(82,214,199,.5)' : 'rgba(239,129,105,.5)';
-    ctx.lineWidth = 1.4;
-    if (!t.pamValid) ctx.setLineDash([5, 4]);
+    ctx.fillStyle = edited ? 'rgba(239,129,105,.06)' : t.pamValid ? 'rgba(82,214,199,.07)' : 'rgba(239,129,105,.07)';
+    ctx.strokeStyle = edited ? 'rgba(239,129,105,.4)' : t.pamValid ? 'rgba(82,214,199,.45)' : 'rgba(239,129,105,.5)';
+    ctx.lineWidth = 1.2;
+    if (!t.pamValid || edited) ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.rect(bandX, 168, bandW, 322);
+    ctx.rect(bandX, 320, bandW, 132);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-    fillRoundRect(pamX, 168, pamW, 322, 6, 'rgba(241,189,99,.12)', 'rgba(241,189,99,.7)', 1.4);
-    text('20-nt protospacer', bandX + 8, 158, { size: 8, color: t.pamValid ? C.teal : C.coral, letterSpacing: 1 });
-    text('PAM', pamX + pamW / 2, 158, { size: 8, color: C.gold, align: 'center', letterSpacing: 1 });
-    text('5′-NGG-3′', pamX + pamW / 2, 478, { size: 7, color: C.gold, align: 'center' });
+    if (pamW > 0) fillRoundRect(pamX, 320, pamW, 132, 5, edited ? 'rgba(241,189,99,.05)' : 'rgba(241,189,99,.11)', edited ? 'rgba(241,189,99,.35)' : 'rgba(241,189,99,.65)', 1.2);
+    text(edited ? 'edited site' : '20-nt guide target', Math.max(bandX + 8, 158), 311, { size: 7, color: edited ? C.coral : t.pamValid ? C.teal : C.coral, letterSpacing: .8 });
+    if (pamW > 0) text(edited ? `PAM was ${t.pam}` : 'PAM', pamX + pamW / 2, 311, { size: 6.5, color: edited ? 'rgba(241,189,99,.65)' : C.gold, align: 'center', letterSpacing: .6 });
 
-    /* DNA strands */
-    const phase = time * .5;
-    const topY = (x) => BY - 26 + Math.sin((x - BX) * .015 + phase * .15) * 12;
-    const botY = (x) => BY + 26 + Math.sin((x - BX) * .015 + phase * .15) * 12;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(82, 214, 199, .12)';
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    for (let x = BX - 20; x <= endX + 20; x += 6) {
-      const y = topY(x);
-      if (x === BX - 20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    /* guide RNA pairing above the coding strand */
+    if (!edited && (t.pamValid || running)) {
+      const gx0 = BX + (t.start - view.start) * BSP;
+      const gx1 = BX + (t.start + 19 - view.start) * BSP;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(180,154,245,.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(gx0, 326);
+      ctx.lineTo(gx1, 326);
+      ctx.stroke();
+      for (let k = 0; k < 20; k += 1) {
+        const x = BX + (t.start + k - view.start) * BSP;
+        const bad = mm.includes(k);
+        ctx.strokeStyle = bad ? C.coral : 'rgba(180,154,245,.55)';
+        ctx.lineWidth = bad ? 1.8 : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, 326);
+        ctx.lineTo(x, topY - 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      text('guide RNA · 20 nt', gx1 - 6, 318, { size: 6.5, color: C.violet, align: 'right' });
     }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(82, 214, 199, .75)';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(112, 183, 255, .12)';
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    for (let x = BX - 20; x <= endX + 20; x += 6) {
-      const y = botY(x);
-      if (x === BX - 20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(112, 183, 255, .7)';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.restore();
 
-    /* base pairs and letters */
-    for (let i = 0; i < seqLen; i += 1) {
-      const x = BX + i * BSP;
+    /* DNA backbones, with a real gap after cleavage */
+    drawDnaBackbone(topY, BX - 18, endX + 18, gap ? cutX : null, gapHalf, C.teal);
+    drawDnaBackbone(botY, BX - 18, endX + 18, gap ? cutX : null, gapHalf, C.blue);
+
+    /* base pairs */
+    for (let i = view.start; i < view.end; i += 1) {
+      const x = BX + (i - view.start) * BSP;
       const base = cr.dna[i];
       const comp = COMP[base] || '?';
       const inTarget = i >= t.start && i < t.start + 20;
       const inPam = i >= t.start + 20 && i < t.start + 23;
-      const isMutant = i === 16;
-      const cutGap = ['cutting', 'repairing', 'done'].includes(cr.phase) && Math.abs(i - (t.start + 17)) < .6;
-      if (!cutGap) {
-        ctx.save();
-        ctx.strokeStyle = inPam ? 'rgba(241,189,99,.7)' : inTarget ? 'rgba(82,214,199,.42)' : 'rgba(157,201,207,.16)';
-        ctx.lineWidth = inPam ? 2 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x, topY(x));
-        ctx.lineTo(x, botY(x));
-        ctx.stroke();
-        ctx.restore();
-        text(base, x, 212, { size: inTarget ? 13 : 11, color: inPam ? C.gold : inTarget ? '#c9f5ed' : '#9fc7c6', align: 'center', weight: inTarget ? 700 : 500, alpha: inTarget ? 1 : .75 });
-        text(comp, x, 466, { size: inTarget ? 11 : 9, color: inPam ? C.gold : inTarget ? '#a9c9ff' : '#7fa6c9', align: 'center', weight: 500, alpha: inTarget ? .95 : .55 });
-        ctx.save();
-        ctx.strokeStyle = 'rgba(157,201,207,.12)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, 220);
-        ctx.lineTo(x, topY(x) - 4);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(x, 458);
-        ctx.lineTo(x, botY(x) + 4);
-        ctx.stroke();
-        ctx.restore();
-        if (inTarget) {
-          ctx.save();
-          ctx.fillStyle = inPam ? C.gold : C.teal;
-          ctx.globalAlpha = .8;
-          ctx.beginPath();
-          ctx.arc(x, 194, 1.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        if (isMutant) {
-          ctx.save();
-          ctx.fillStyle = C.coral;
-          ctx.globalAlpha = .9;
-          ctx.beginPath();
-          ctx.arc(x, 482, 2.6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-    }
-
-    text('CODING', BX - 14, 212, { size: 8, color: C.teal, align: 'right' });
-    text('TEMPLATE', BX - 14, 466, { size: 8, color: C.blue, align: 'right' });
-    text('5′', BX - 14, 190, { size: 9, color: C.teal, align: 'right' });
-    text('3′', endX + 16, 190, { size: 9, color: C.teal });
-    text('3′', BX - 14, 488, { size: 9, color: C.blue, align: 'right' });
-    text('5′', endX + 16, 488, { size: 9, color: C.blue });
-
-    /* codon ruler */
-    for (let c = 0; c < Math.floor(seqLen / 3); c += 1) {
-      text(`c${c + 1}`, BX + c * 3 * BSP, 500, { size: 7, color: '#54747c' });
-    }
-    text('G6V', BX + 16 * BSP, 518, { size: 8, color: C.coral, align: 'center', weight: 700 });
-    drawArrow(BX + 16 * BSP, 510, BX + 16 * BSP, 490, 'rgba(239,129,105,.6)', 1, 5);
-
-    /* gRNA pairing */
-    if (t.pamValid || running) {
-      const gx0 = BX + t.start * BSP;
-      const gx1 = BX + (t.start + 19) * BSP;
+      const isCutBase = gap && i === cutIndex;
+      if (isCutBase) continue;
+      const strong = inTarget || inPam;
       ctx.save();
-      ctx.strokeStyle = 'rgba(180,154,245,.75)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = inPam ? 'rgba(241,189,99,.75)' : inTarget ? 'rgba(82,214,199,.5)' : 'rgba(157,201,207,.16)';
+      ctx.lineWidth = strong ? 1.7 : 1;
       ctx.beginPath();
-      ctx.moveTo(gx0, 246);
-      ctx.bezierCurveTo(gx0 + 60, 236, gx1 - 60, 256, gx1, 246);
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x, botY);
       ctx.stroke();
-      for (let k = 0; k < 20; k += 1) {
-        const x = BX + (t.start + k) * BSP;
-        ctx.globalAlpha = .65;
-        ctx.beginPath();
-        ctx.moveTo(x, 246);
-        ctx.lineTo(x, topY(x) - 3);
-        ctx.stroke();
-      }
       ctx.restore();
-      text('gRNA spacer', (gx0 + gx1) / 2, 234, { size: 8, color: C.violet, align: 'center', letterSpacing: 1 });
+
+      if (strong) {
+        fillRoundRect(x - 11, baseTopY - 11, 22, 22, 5,
+          inPam ? 'rgba(241,189,99,.18)' : 'rgba(82,214,199,.14)',
+          inPam ? 'rgba(241,189,99,.65)' : 'rgba(82,214,199,.5)', .9);
+        fillRoundRect(x - 11, baseBotY - 11, 22, 22, 5,
+          inPam ? 'rgba(241,189,99,.14)' : 'rgba(112,183,255,.11)',
+          inPam ? 'rgba(241,189,99,.55)' : 'rgba(112,183,255,.45)', .9);
+      }
+      text(base, x, baseTopY, { size: 10, color: inPam ? C.gold : strong ? '#dcfff9' : '#7fa8a7', align: 'center', weight: strong ? 700 : 500, alpha: strong ? 1 : .62 });
+      text(comp, x, baseBotY, { size: 9, color: inPam ? C.gold : strong ? '#b9d7ff' : '#6f93b1', align: 'center', weight: 500, alpha: strong ? .95 : .5 });
+      if (i === 16) {
+        ctx.save();
+        ctx.fillStyle = C.coral;
+        ctx.beginPath();
+        ctx.arc(x, baseBotY + 13, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
-    /* Cas9 */
-    if (cr.phase !== 'idle') {
+    /* strand labels */
+    text('CODING 5′→3′', BX, topY - 38, { size: 6.3, color: C.teal, letterSpacing: .6 });
+    text('TEMPLATE 3′→5′', BX, botY + 18, { size: 6.3, color: C.blue, letterSpacing: .6 });
+    text('5′', 104, topY, { size: 9, color: C.teal, align: 'right' });
+    text('3′', endX + 20, topY, { size: 9, color: C.teal });
+    text('3′', 104, botY, { size: 9, color: C.blue, align: 'right' });
+    text('5′', endX + 20, botY, { size: 9, color: C.blue });
+
+    /* codon ruler and codon 6 marker */
+    for (let c = 0; c < Math.floor(seqLen / 3); c += 1) {
+      const codonCenter = c * 3 + 1;
+      if (codonCenter < view.start || codonCenter >= view.end) continue;
+      const cx = BX + (codonCenter - view.start) * BSP;
+      text(`c${c + 1}`, cx, 470, { size: 6, color: c === 5 ? C.coral : '#54747c', align: 'center', weight: c === 5 ? 700 : 500 });
+    }
+    const g6x = BX + (16 - view.start) * BSP;
+    text('G6V', g6x, 484, { size: 6.5, color: C.coral, align: 'center', weight: 700 });
+    drawArrow(g6x, 478, g6x, 460, 'rgba(239,129,105,.55)', 1, 4);
+
+    /* compact Cas9 clamp above the DNA */
+    if (['scanning', 'bound', 'cutting'].includes(cr.phase)) {
       if (cr.phase === 'scanning') {
         ctx.save();
         for (let k = 1; k <= 5; k += 1) {
           const tx = cr.scanX - cr.scanDir * k * BSP * 1.15;
-          ctx.globalAlpha = .22 / k;
+          ctx.globalAlpha = .2 / k;
           ctx.fillStyle = C.violet;
           ctx.beginPath();
-          ctx.arc(tx, BY + Math.sin(time * 2.1 - k * .4) * 3, 20 - k * 2.4, 0, Math.PI * 2);
+          ctx.arc(tx, topY - 14 + Math.sin(time * 2.1 - k * .4) * 3, 16 - k * 1.9, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
-      drawCas9Protein(cr.scanX + cr.bounce, BY + Math.sin(time * 2.1) * 3, cr.phase, time);
+      const targetCenter = BX + (t.start + 9.5 - view.start) * BSP;
+      const casX = cr.phase === 'scanning' ? cr.scanX + cr.bounce : targetCenter;
+      const casY = cr.phase === 'scanning' ? 252 : cr.phase === 'bound' ? 258 : 242;
+      drawCas9Protein(casX, casY, cr.phase, time, topY);
     }
 
-    /* cut */
-    const cutX = BX + (t.start + 17) * BSP;
-    if (['cutting', 'repairing', 'done'].includes(cr.phase)) {
-      drawCutSite(cutX, topY(cutX), botY(cutX), cr.cutFlash);
+    /* cut / DSB */
+    if (gap) drawCutSite(cutX, topY, botY, cr.cutFlash, cr.phase);
+
+    /* repair outcome at the cut */
+    if (cr.phase === 'done') {
+      const good = cr.result && cr.result.tone === 'good';
+      glowCircle(cutX, (topY + botY) / 2, 30, good ? C.lime : C.coral, .18);
+      pill(good ? 'CORRECTED' : 'INDEL SEALED', cutX, 505, { align: 'center', color: good ? C.lime : C.coral, border: good ? 'rgba(216,242,111,.45)' : 'rgba(239,129,105,.45)' });
+      text('both strands rejoined', cutX, 523, { size: 6.5, color: good ? '#c8e9b1' : '#ffc4b7', align: 'center' });
     }
 
-    /* donor */
-    if (cr.pathway === 'hdr' && (cr.phase === 'repairing' || cr.phase === 'done')) {
-      const progress = cr.phase === 'repairing' ? clamp(cr.phaseT / 1.55, 0, 1) : 1;
-      drawDonorTemplate(BX + (t.start + 1) * BSP, 530, 620, progress);
+    /* HDR donor drops in above the break */
+    if (cr.pathway === 'hdr' && cr.phase === 'repairing') {
+      const progress = clamp(cr.phaseT / 1.8, 0, 1);
+      const dw = 480;
+      const dx = clamp(cutX - dw / 2, 76, 1020 - dw);
+      drawDonorTemplate(dx, 222, dw, progress, cutX);
     }
 
-    /* NHEJ marker */
+    /* NHEJ scar marker */
     if (cr.pathway === 'nhej' && cr.indel && ['repairing', 'done'].includes(cr.phase)) {
-      const ix = BX + clamp(cr.indel.pos, 0, seqLen - 1) * BSP;
-      pill(cr.indel.label, ix, 534, { align: 'center', color: C.coral, border: 'rgba(239,129,105,.45)' });
-      text('NHEJ indel', ix, 552, { size: 8, color: '#ffc4b7', align: 'center' });
+      pill(cr.indel.label, cutX, 534, { align: 'center', color: C.coral, border: 'rgba(239,129,105,.45)' });
+      text('NHEJ indel', cutX, 549, { size: 6.5, color: '#ffc4b7', align: 'center' });
     }
+
+    if (cr.phase === 'idle' || cr.phase === 'bouncing') drawLocusNavigator(t, cr);
 
     if (cr.phase === 'idle') {
-      pill('CLICK A BASE TO SET THE TARGET WINDOW', 800, 562, { align: 'center', color: C.violet, border: 'rgba(180,154,245,.3)' });
-      if (state.hover && state.hover.kind === 'target') {
+      pill('CLICK THE DNA OR THE NAVIGATOR TO MOVE THE TARGET', 545, 548, { align: 'center', color: C.violet, border: 'rgba(180,154,245,.3)' });
+      if (state.hover && state.hover.kind === 'target' && state.hover.source === 'zoom') {
         const hs = clamp(state.hover.index, 0, Math.max(0, seqLen - 23));
         ctx.save();
         ctx.strokeStyle = 'rgba(216,242,111,.55)';
         ctx.lineWidth = 1.2;
         ctx.setLineDash([4, 4]);
-        ctx.strokeRect(BX + hs * BSP - BSP * .45, 168, 20 * BSP, 322);
+        ctx.strokeRect(BX + (hs - view.start) * BSP - BSP * .5, 320, 20 * BSP, 132);
         ctx.restore();
       }
     }
 
+    drawPamCard(t, cr, time);
+    drawDsbCard(t, cr, time);
     drawRepairPanel(64, 585, 760, 190, t, cr);
     drawGlobinPanel(842, 585, 694, 190, cr, time);
     drawParticles(time);
     drawRipples();
   }
 
-  function drawTargetRibbon(time, t, mismatches) {
-    const x = 390;
-    const y = 112;
-    const w = 820;
-    const h = 38;
-    fillRoundRect(x, y, w, h, 10, 'rgba(7, 24, 36, .72)', 'rgba(180,154,245,.24)', 1);
-    text('TARGET WINDOW', x + 16, y + 19, { size: 7, color: C.violet, letterSpacing: 1.2 });
-    text(`nt ${t.start + 1}–${t.start + 20}`, x + 150, y + 19, { size: 7, color: C.teal });
-    const trackX = x + 250;
-    const trackW = 300;
-    for (let i = 0; i < 20; i += 1) {
-      const tx = trackX + i * 15;
-      const bad = mismatches.includes(i);
+  function drawLocusNavigator(t, cr) {
+    const n = cr.dna.length;
+    const bw = NAV.w / n;
+    const targetEnd = Math.min(n, t.start + 20);
+    const pamEnd = Math.min(n, t.start + 23);
+    fillRoundRect(NAV.x, NAV.y, NAV.w, NAV.h, 4, 'rgba(9, 31, 44, .8)', 'rgba(157, 201, 207, .16)', 1);
+    for (let i = 0; i < n; i += 1) {
+      const inTarget = i >= t.start && i < t.start + 20;
+      const inPam = i >= t.start + 20 && i < t.start + 23;
       ctx.save();
-      ctx.strokeStyle = bad ? C.coral : 'rgba(180,154,245,.62)';
-      ctx.lineWidth = bad ? 2.2 : 1.4;
-      ctx.beginPath();
-      ctx.moveTo(tx, y + 12);
-      ctx.lineTo(tx, y + 26);
-      ctx.stroke();
+      ctx.fillStyle = inPam ? C.gold : inTarget ? 'rgba(82,214,199,.8)' : 'rgba(157,201,207,.22)';
+      ctx.fillRect(NAV.x + i * bw + .6, NAV.y + 2, Math.max(1, bw - 1.2), NAV.h - 4);
       ctx.restore();
     }
-    const scan = trackX + ((time * 58) % trackW);
-    ctx.save();
-    ctx.globalAlpha = .75;
-    ctx.strokeStyle = C.lime;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(scan, y + 9);
-    ctx.lineTo(scan, y + 29);
-    ctx.stroke();
-    ctx.restore();
-    text(`${20 - mismatches.length}/20 matched`, trackX + trackW + 20, y + 19, { size: 7, color: mismatches.length ? C.coral : C.lime, weight: 700 });
-    const pamX = x + w - 112;
-    fillRoundRect(pamX, y + 8, 96, 22, 11, t.pamValid ? 'rgba(241,189,99,.14)' : 'rgba(239,129,105,.12)', t.pamValid ? 'rgba(241,189,99,.6)' : 'rgba(239,129,105,.55)', 1);
-    text(`PAM ${t.pam || '—'}`, pamX + 48, y + 19, { size: 8, color: t.pamValid ? C.gold : C.coral, align: 'center', weight: 700 });
-  }
-
-  function drawCas9Protein(x, y, phase, time) {
-    const bound = ['bound', 'cutting', 'repairing', 'done'].includes(phase);
-    const alpha = phase === 'scanning' ? .7 + .12 * (Math.sin(time * 4) * .5 + .5) : .92;
-    const scale = bound ? 1.02 : .94;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.globalAlpha = alpha;
-    glowCircle(0, 0, 126, C.violet, .12);
-
-    const upper = ctx.createLinearGradient(0, -96, 0, 0);
-    upper.addColorStop(0, 'rgba(180,154,245,.4)');
-    upper.addColorStop(1, 'rgba(82,110,190,.16)');
-    ctx.fillStyle = upper;
-    ctx.strokeStyle = 'rgba(180,154,245,.65)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-86, -8);
-    ctx.bezierCurveTo(-98, -68, -56, -98, 0, -98);
-    ctx.bezierCurveTo(56, -98, 98, -68, 86, -8);
-    ctx.bezierCurveTo(60, 12, -60, 12, -86, -8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    const lower = ctx.createLinearGradient(0, 0, 0, 96);
-    lower.addColorStop(0, 'rgba(82,214,199,.18)');
-    lower.addColorStop(1, 'rgba(46,142,152,.08)');
-    ctx.fillStyle = lower;
-    ctx.strokeStyle = 'rgba(82,214,199,.5)';
-    ctx.beginPath();
-    ctx.moveTo(-86, 8);
-    ctx.bezierCurveTo(-60, -12, 60, -12, 86, 8);
-    ctx.bezierCurveTo(98, 68, 56, 98, 0, 98);
-    ctx.bezierCurveTo(-56, 98, -98, 68, -86, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    /* DNA channel */
-    ctx.save();
-    ctx.globalAlpha = .55;
-    ctx.strokeStyle = 'rgba(5,22,33,.95)';
-    ctx.lineWidth = 26;
-    ctx.beginPath();
-    ctx.moveTo(-116, 0);
-    ctx.lineTo(116, 0);
-    ctx.stroke();
-    ctx.restore();
-
-    /* gRNA */
     ctx.save();
     ctx.strokeStyle = C.violet;
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-22, -4);
-    ctx.bezierCurveTo(8, -34, 30, 18, 54, -6);
-    ctx.bezierCurveTo(68, -20, 78, -8, 86, -16);
-    ctx.stroke();
-    for (let i = 0; i < 4; i += 1) {
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(NAV.x + t.start * bw - 1, NAV.y - 2, (targetEnd - t.start) * bw + 2, NAV.h + 4);
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 1;
+    if (pamEnd > targetEnd) ctx.strokeRect(NAV.x + targetEnd * bw - 1, NAV.y - 2, (pamEnd - targetEnd) * bw + 2, NAV.h + 4);
+    ctx.restore();
+    text('LOCUS NAVIGATOR', NAV.x + NAV.w + 12, NAV.y + 1, { size: 6.3, color: C.violet, letterSpacing: .7 });
+    text('click any base', NAV.x + NAV.w + 12, NAV.y + 11, { size: 6, color: '#638187' });
+  }
+
+  function crisprStage(cr) {
+    if (cr.result && cr.result.kind === 'reject') return 1;
+    if (cr.phase === 'bound') return 1;
+    if (cr.phase === 'cutting') return 2;
+    if (cr.phase === 'repairing' || cr.phase === 'done') return 3;
+    return 0;
+  }
+
+  function drawCrisprStepper(t, cr, mm) {
+    const x = 60;
+    const y = 110;
+    const w = 900;
+    const h = 54;
+    fillRoundRect(x, y, w, h, 10, 'rgba(7, 24, 36, .78)', 'rgba(157, 201, 207, .14)', 1);
+    const stage = crisprStage(cr);
+    const steps = [
+      ['FIND TARGET', `nt ${t.start + 1}–${t.start + 20}`, C.violet],
+      ['CHECK PAM', `${t.pam || '—'} ${t.pamValid ? '✓' : '✗'} · ${20 - mm.length}/20`, C.gold],
+      ['CUT BOTH STRANDS', '3 bp upstream', C.coral],
+      ['REPAIR', cr.pathway === 'nhej' ? 'NHEJ · knockout' : 'HDR · correct', C.lime]
+    ];
+    const nodeXs = [90, 315, 540, 765];
+    for (let i = 0; i < 3; i += 1) {
+      const x1 = nodeXs[i] + 13;
+      const x2 = nodeXs[i + 1] - 13;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(157,201,207,.16)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(4 + i * 12, -12 + Math.sin(i * 1.4) * 8, 4, 0, Math.PI * 2);
+      ctx.moveTo(x1, y + 27);
+      ctx.lineTo(x2, y + 27);
       ctx.stroke();
+      if (i < stage) {
+        ctx.strokeStyle = steps[i][2];
+        ctx.globalAlpha = .75;
+        ctx.beginPath();
+        ctx.moveTo(x1, y + 27);
+        ctx.lineTo(x2, y + 27);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
+    steps.forEach(([title, detail, accent], i) => {
+      const nx = nodeXs[i];
+      const active = i === stage;
+      const done = i < stage;
+      const rejected = cr.result && cr.result.kind === 'reject' && i === 1;
+      const color = rejected ? C.coral : active ? accent : done ? C.teal : '#5d7d83';
+      if (active) glowCircle(nx, y + 27, 25, color, .22);
+      ctx.save();
+      ctx.fillStyle = active ? color : done ? 'rgba(82,214,199,.18)' : 'rgba(157,201,207,.06)';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.beginPath();
+      ctx.arc(nx, y + 27, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      text(done ? '✓' : String(i + 1), nx, y + 27, { size: 8, color: active ? '#061d24' : color, align: 'center', weight: 700 });
+      text(title, nx + 19, y + 20, { size: 7.5, color: active ? '#f0faf7' : done ? '#b8d8d5' : '#8da8ab', weight: active ? 700 : 500, letterSpacing: .4 });
+      text(detail, nx + 19, y + 36, { size: 6.3, color: active ? color : '#638187' });
+    });
+  }
+
+  function drawPamGate(t, cr) {
+    const valid = t.pamValid;
+    fillRoundRect(1050, 110, 490, 54, 10, 'rgba(7, 24, 36, .78)', valid ? 'rgba(241,189,99,.28)' : 'rgba(239,129,105,.35)', 1);
+    text('PAM GATE', 1066, 127, { size: 6.5, color: C.gold, letterSpacing: 1 });
+    text(`5′-${t.pam || '—'}-3′`, 1066, 148, { size: 10, color: valid ? C.gold : C.coral, weight: 700 });
+    pill(valid ? '✓ LICENSED' : '✗ BLOCKED', 1160, 148, { size: 6.5, color: valid ? C.teal : C.coral, border: valid ? 'rgba(82,214,199,.45)' : 'rgba(239,129,105,.45)', height: 20 });
+    ctx.save();
+    ctx.strokeStyle = 'rgba(157,201,207,.16)';
+    ctx.beginPath();
+    ctx.moveTo(1260, 122);
+    ctx.lineTo(1260, 153);
+    ctx.stroke();
+    ctx.restore();
+    text('CUT SITE', 1278, 127, { size: 6.5, color: C.coral, letterSpacing: 1 });
+    text(`base ${t.cut + 1} · 3 bp upstream`, 1278, 148, { size: 7.5, color: '#e8f3f2' });
+  }
+
+  function drawDnaBackbone(y, x1, x2, cutX, half, color) {
+    const segments = cutX == null ? [[x1, x2]] : [[x1, cutX - half], [cutX + half, x2]];
+    segments.forEach(([a, b]) => {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = .12;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(a, y);
+      ctx.lineTo(b, y);
+      ctx.stroke();
+      ctx.globalAlpha = .8;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(a, y);
+      ctx.lineTo(b, y);
+      ctx.stroke();
+      ctx.restore();
+    });
+    if (cutX != null) {
+      segments.forEach(([a, b]) => {
+        const ex = a === x1 ? b : a;
+        ctx.save();
+        ctx.strokeStyle = C.coral;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ex, y - 7);
+        ctx.lineTo(ex, y + 7);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
+
+  function drawCas9Protein(x, y, phase, time, dnaY) {
+    const bound = phase === 'bound';
+    const cutting = phase === 'cutting';
+    const alpha = phase === 'scanning' ? .72 + .12 * (Math.sin(time * 4) * .5 + .5) : cutting ? .38 : .94;
+    const armEnd = dnaY - y;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+    glowCircle(0, 4, 128, C.violet, .1);
+
+    if (bound || cutting) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(180,154,245,.28)';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-62, 20);
+      ctx.bezierCurveTo(-86, 34, -96, armEnd - 6, -96, armEnd);
+      ctx.moveTo(62, 20);
+      ctx.bezierCurveTo(86, 34, 96, armEnd - 6, 96, armEnd);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const grad = ctx.createLinearGradient(0, -42, 0, 42);
+    grad.addColorStop(0, 'rgba(198,178,255,.55)');
+    grad.addColorStop(1, 'rgba(82,110,190,.28)');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = 'rgba(180,154,245,.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-42, 0, 65, 37, 0, 0, Math.PI * 2);
+    ctx.ellipse(42, 0, 65, 37, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(216,242,111,.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -30);
+    ctx.lineTo(0, 30);
+    ctx.stroke();
     ctx.restore();
 
-    text('Cas9', 0, -74, { size: 13, color: '#e6dcff', align: 'center', weight: 600 });
-    text('RuvC', -42, -32, { size: 8, color: '#d8caff', align: 'center' });
-    text('HNH', 42, 34, { size: 8, color: '#a9e5dc', align: 'center' });
-    text('gRNA', 74, -24, { size: 8, color: C.violet, align: 'center' });
+    ctx.save();
+    ctx.fillStyle = 'rgba(239,129,105,.28)';
+    ctx.strokeStyle = 'rgba(239,129,105,.8)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(-32, 20, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(32, 20, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    text('Cas9 enzyme', 0, -54, { size: 7.5, color: '#e6dcff', align: 'center', weight: 600, letterSpacing: .4 });
+    text('Cas9', 0, -8, { size: 10, color: '#f2ecff', align: 'center', weight: 700 });
+    text('HNH', -32, 20, { size: 5.8, color: '#ffd3ca', align: 'center', weight: 700 });
+    text('RuvC', 32, 20, { size: 5.8, color: '#ffd3ca', align: 'center', weight: 700 });
+
+    ctx.save();
+    ctx.strokeStyle = C.violet;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 30);
+    ctx.lineTo(0, armEnd - 2);
+    ctx.stroke();
+    ctx.restore();
+
     if (bound) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(216,242,111,.4)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(216,242,111,.45)';
+      ctx.lineWidth = 1.2;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(0, 0, 112 + Math.sin(time * 3) * 3, 0, Math.PI * 2);
+      ctx.arc(0, 0, 102 + Math.sin(time * 3) * 3, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
   }
 
-  function drawCutSite(x, top, bot, flash) {
-    const a = Math.max(.25, flash);
+  function drawCutSite(x, top, bot, flash, phase) {
+    const a = Math.max(.35, flash);
     if (flash > .01) {
       ctx.save();
-      ctx.globalAlpha = flash * .85;
+      ctx.globalAlpha = flash * .42;
       ctx.strokeStyle = C.coral;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x, (top + bot) / 2, 16 + (1 - flash) * 40, 0, Math.PI * 2);
+      ctx.arc(x, (top + bot) / 2, 18 + (1 - flash) * 38, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.globalAlpha = flash * .5;
+      ctx.globalAlpha = flash * .28;
       ctx.strokeStyle = C.lime;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(x, (top + bot) / 2, 10 + (1 - flash) * 58, 0, Math.PI * 2);
+      ctx.arc(x, (top + bot) / 2, 12 + (1 - flash) * 54, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
     ctx.save();
     ctx.globalAlpha = a;
-    glowCircle(x, (top + bot) / 2, 46, C.coral, .4);
-    ctx.strokeStyle = C.coral;
-    ctx.lineWidth = 3;
+    glowCircle(x, (top + bot) / 2, 42, C.coral, .18);
+    ctx.strokeStyle = 'rgba(239,129,105,.8)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.moveTo(x - 26, top - 10);
-    ctx.lineTo(x - 10, top + 6);
-    ctx.moveTo(x + 26, top - 10);
-    ctx.lineTo(x + 10, top + 6);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(x - 26, bot + 10);
-    ctx.lineTo(x - 10, bot - 6);
-    ctx.moveTo(x + 26, bot + 10);
-    ctx.lineTo(x + 10, bot - 6);
+    ctx.moveTo(x, top - 16);
+    ctx.lineTo(x, bot + 16);
     ctx.stroke();
     ctx.restore();
-    /* scissors */
-    ctx.save();
-    ctx.translate(x, 180);
-    ctx.strokeStyle = '#ffd9d0';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(-7, 0, 5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(7, 0, 5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-4, 4);
-    ctx.lineTo(4, 18);
-    ctx.moveTo(4, 4);
-    ctx.lineTo(-4, 18);
-    ctx.stroke();
-    ctx.restore();
-    text('DSB', x, 166, { size: 8, color: C.coral, align: 'center', weight: 700 });
+
+    if (phase === 'cutting') {
+      pill('DOUBLE-STRAND BREAK', x, 502, { align: 'center', color: C.coral, border: 'rgba(239,129,105,.55)', bg: 'rgba(58,18,24,.82)' });
+      text('both strands cut · blunt ends', x, 520, { size: 6.5, color: '#ffc4b7', align: 'center' });
+    } else {
+      pill('DSB', x, 505, { align: 'center', color: C.coral, border: 'rgba(239,129,105,.45)' });
+    }
   }
 
-  function drawDonorTemplate(x, y, w, progress) {
+  function drawScissors(x, y, color, scale, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-5, 0, 3.6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(5, 0, 3.6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-3, 3);
+    ctx.lineTo(3, 13);
+    ctx.moveTo(3, 3);
+    ctx.lineTo(-3, 13);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPamCard(t, cr, time) {
+    const valid = t.pamValid;
+    const rejected = cr.result && cr.result.kind === 'reject';
+    const frozen = ['repairing', 'done'].includes(cr.phase);
+    panel(1050, 180, 490, 220, 'PAM CHECKPOINT · 5′-NGG-3′', valid ? C.gold : C.coral);
+    pill(valid ? '✓ LICENSED' : '✗ BLOCKED', 1524, 200, { align: 'right', size: 6.5, color: valid ? C.teal : C.coral, border: valid ? 'rgba(82,214,199,.45)' : 'rgba(239,129,105,.45)' });
+    text(frozen ? 'Checkpoint recorded at the cut.' : 'Cas9 reads the 3-base PAM before it cuts.', 1066, 225, { size: 7.5, color: '#9fc0c0' });
+
+    const x0 = 1074;
+    const step = 42;
+    const yTop = 286;
+    const yBot = 328;
+    const cutX = x0 + 2.5 * step;
+    const gap = cr.phase === 'cutting';
+    const seg = [];
+    for (let i = 0; i < 6; i += 1) seg.push(t.dna[t.start + 14 + i]);
+    for (let i = 0; i < 3; i += 1) seg.push(t.dna[t.start + 20 + i]);
+
+    /* magnified DNA lines */
+    const segsTop = gap ? [[x0 - 12, cutX - 7], [cutX + 7, x0 + 8 * step + 12]] : [[x0 - 12, x0 + 8 * step + 12]];
+    [yTop, yBot].forEach((yy, si) => {
+      segsTop.forEach(([a, b]) => {
+        ctx.save();
+        ctx.strokeStyle = si === 0 ? 'rgba(82,214,199,.8)' : 'rgba(112,183,255,.8)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(a, yy);
+        ctx.lineTo(b, yy);
+        ctx.stroke();
+        ctx.restore();
+      });
+    });
+
+    /* PAM highlight */
+    const pamLeft = x0 + 6 * step - 16;
+    const pamW = 3 * step - 4;
+    ctx.save();
+    if (!valid) ctx.setLineDash([5, 4]);
+    ctx.fillStyle = valid ? 'rgba(241,189,99,.12)' : 'rgba(239,129,105,.1)';
+    ctx.strokeStyle = valid ? 'rgba(241,189,99,.7)' : 'rgba(239,129,105,.7)';
+    ctx.lineWidth = 1.4;
+    if (valid && ['bound', 'cutting'].includes(cr.phase)) {
+      ctx.globalAlpha = .55 + .25 * (Math.sin(time * 4) * .5 + .5);
+    }
+    ctx.beginPath();
+    ctx.roundRect(pamLeft, 250, pamW, 104, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    for (let i = 0; i < seg.length; i += 1) {
+      const x = x0 + i * step;
+      const inPam = i >= 6;
+      const top = seg[i] || '—';
+      const bot = COMP[top] || '—';
+      const chipFill = inPam ? 'rgba(241,189,99,.16)' : 'rgba(82,214,199,.1)';
+      const chipStroke = inPam ? 'rgba(241,189,99,.6)' : 'rgba(82,214,199,.45)';
+      fillRoundRect(x - 13, yTop - 13, 26, 26, 4, chipFill, chipStroke, 1);
+      fillRoundRect(x - 13, yBot - 13, 26, 26, 4, inPam ? 'rgba(241,189,99,.12)' : 'rgba(112,183,255,.08)', inPam ? 'rgba(241,189,99,.5)' : 'rgba(112,183,255,.38)', 1);
+      text(top, x, yTop, { size: 9.5, color: inPam ? C.gold : '#dcfff9', align: 'center', weight: 700 });
+      text(bot, x, yBot, { size: 8.5, color: inPam ? C.gold : '#b9d7ff', align: 'center' });
+      if (i < 5) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(157,201,207,.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, yTop);
+        ctx.lineTo(x, yBot);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /* cut line and labels */
+    ctx.save();
+    ctx.strokeStyle = C.coral;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cutX, 248);
+    ctx.lineTo(cutX, 354);
+    ctx.stroke();
+    ctx.restore();
+    text('CUT', cutX, 240, { size: 6.5, color: C.coral, align: 'center', weight: 700, letterSpacing: .8 });
+    drawArrow(cutX, 248, cutX, 262, 'rgba(239,129,105,.8)', 1.2, 4);
+    text('PAM', x0 + 7 * step, 356, { size: 7, color: C.gold, align: 'center', weight: 700 });
+    drawArrow(cutX + 4, 368, x0 + 6 * step - 4, 368, 'rgba(241,189,99,.7)', 1.2, 4);
+    text('3 bp', (cutX + x0 + 6 * step) / 2, 373, { size: 6, color: '#d8c8a3', align: 'center' });
+    text(rejected ? 'No cut: the PAM check failed.' : valid ? 'Valid PAM: Cas9 is licensed to cut.' : 'No NGG: Cas9 cannot license cleavage.', 1066, 392, { size: 7, color: rejected || !valid ? C.coral : C.teal });
+  }
+
+  function drawDsbCard(t, cr, time) {
+    const cutDone = ['cutting', 'repairing', 'done'].includes(cr.phase);
+    panel(1050, 415, 490, 145, 'DOUBLE-STRAND BREAK', cutDone ? C.coral : C.teal);
+    const cx = 1116;
+    const yTop = 478;
+    const yBot = 512;
+    const open = cr.phase === 'cutting';
+
+    /* tiny two-strand break diagram */
+    const leftA = 1066;
+    const leftB = open ? cx - 14 : 1150;
+    const rightA = open ? cx + 14 : 1150;
+    const rightB = 1166;
+    [yTop, yBot].forEach((yy) => {
+      ctx.save();
+      ctx.strokeStyle = yy === yTop ? 'rgba(82,214,199,.8)' : 'rgba(112,183,255,.8)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(leftA, yy);
+      ctx.lineTo(leftB, yy);
+      ctx.moveTo(rightA, yy);
+      ctx.lineTo(rightB, yy);
+      ctx.stroke();
+      ctx.restore();
+    });
+    if (open) {
+      [yTop, yBot].forEach((yy) => {
+        [leftB, rightA].forEach((xx) => {
+          ctx.save();
+          ctx.strokeStyle = C.coral;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(xx, yy - 6);
+          ctx.lineTo(xx, yy + 6);
+          ctx.stroke();
+          ctx.restore();
+        });
+      });
+      if (cr.phase === 'cutting') {
+        ctx.save();
+        ctx.globalAlpha = .5 + .3 * (Math.sin(time * 7) * .5 + .5);
+        ctx.strokeStyle = C.coral;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, (yTop + yBot) / 2, 18 + Math.sin(time * 5) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawScissors(cx, (yTop + yBot) / 2, '#ffd9d0', 1.1, cr.phase === 'cutting' ? Math.sin(time * 8) * .2 : 0);
+    } else if (cr.phase === 'done') {
+      ctx.save();
+      ctx.strokeStyle = cr.result && cr.result.tone === 'good' ? C.lime : C.coral;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(1150, yTop);
+      ctx.lineTo(1150, yBot);
+      ctx.stroke();
+      ctx.restore();
+    }
+    text(open ? 'blunt ends' : cr.phase === 'done' ? 'rejoined' : cr.phase === 'repairing' ? 'repairing' : 'intact', cx, 534, { size: 6.2, color: open ? C.coral : cr.phase === 'done' ? C.lime : cr.phase === 'repairing' ? C.gold : '#638187', align: 'center' });
+
+    let title;
+    let detail;
+    let color;
+    if (cr.result && cr.result.kind === 'reject') {
+      title = 'NO CUT';
+      detail = 'PAM check failed. No DSB, so no repair.';
+      color = C.coral;
+    } else if (!cutDone) {
+      title = cr.phase === 'bound' ? 'PAM LICENSED' : 'NO CUT YET';
+      detail = cr.phase === 'bound' ? 'Cleavage begins 3 bp upstream.' : 'A valid PAM licenses the cut.';
+      color = cr.phase === 'bound' ? C.gold : '#8da8ab';
+    } else if (cr.phase === 'cutting') {
+      title = 'DSB FORMED';
+      detail = 'HNH and RuvC cut both strands.';
+      color = C.coral;
+    } else if (cr.phase === 'repairing') {
+      title = 'REPAIR RECRUITED';
+      detail = cr.pathway === 'nhej' ? 'NHEJ joins the ends, often with an indel.' : 'HDR copies the corrected donor.';
+      color = C.gold;
+    } else {
+      title = cr.result ? cr.result.title : 'REPAIRED';
+      detail = cr.pathway === 'nhej' ? 'Error-prone join leaves an indel.' : 'Donor restores the GAG codon.';
+      color = cr.result && cr.result.tone === 'good' ? C.lime : C.coral;
+    }
+    text(title, 1200, 459, { size: 9.5, color, weight: 700, letterSpacing: .3 });
+    text(detail, 1200, 482, { size: 7.2, color: '#b9cecd' });
+    pill(cr.pathway === 'nhej' ? 'NHEJ · knockout' : 'HDR · correction', 1200, 518, { size: 6.5, color: cr.pathway === 'nhej' ? C.gold : C.lime, border: cr.pathway === 'nhej' ? 'rgba(241,189,99,.4)' : 'rgba(216,242,111,.4)' });
+  }
+
+  function drawDonorTemplate(x, y, w, progress, targetX) {
     const yy = lerp(y - 70, y, progress);
     ctx.save();
     ctx.globalAlpha = .96;
@@ -2374,7 +2700,7 @@
     text('homology arm', x + w - 98, yy + 28, { size: 7, color: '#a9e5dc', align: 'center' });
     fillRoundRect(x + w / 2 - 80, yy + 20, 160, 16, 3, 'rgba(216,242,111,.2)', 'rgba(216,242,111,.6)', 1);
     text('GAG · corrected codon 6', x + w / 2, yy + 28, { size: 7, color: C.lime, align: 'center' });
-    drawArrow(x + w / 2, yy + 52, x + w / 2, yy + 66, 'rgba(216,242,111,.7)', 1.5, 6);
+    drawArrow(x + w / 2, yy + 52, targetX, 328, 'rgba(216,242,111,.7)', 1.5, 6);
     ctx.restore();
   }
 
@@ -3048,9 +3374,13 @@
           DOM.simCanvas.style.cursor = 'default';
         }
       } else {
-        const i = Math.round((p.x - BX) / BSP);
-        if (i >= 0 && i < state.crispr.dna.length && p.y > 150 && p.y < 500) {
-          state.hover = { kind: 'target', index: i };
+        const t = crisprTarget();
+        const n = state.crispr.dna.length;
+        const inNav = p.y > NAV.y - 6 && p.y < NAV.y + NAV.h + 6 && p.x >= NAV.x && p.x <= NAV.x + NAV.w;
+        const view = crisprView(t, n);
+        const i = inNav ? Math.floor((p.x - NAV.x) / (NAV.w / n)) : Math.round((p.x - BX) / BSP) + view.start;
+        if (i >= 0 && i < n && (inNav || (p.y > 150 && p.y < 500))) {
+          state.hover = { kind: 'target', index: i, source: inNav ? 'nav' : 'zoom' };
           DOM.simCanvas.style.cursor = 'pointer';
         } else {
           state.hover = null;
@@ -3067,8 +3397,12 @@
         const i = Math.round((p.x - A.seqX) / A.sp);
         if (i >= 0 && i < state.dna.length && p.y > 130 && p.y < 440) applyTool(i);
       } else {
-        const i = Math.round((p.x - BX) / BSP);
-        if (i >= 0 && p.y > 150 && p.y < 510) setTargetStart(i);
+        const t = crisprTarget();
+        const n = state.crispr.dna.length;
+        const inNav = p.y > NAV.y - 6 && p.y < NAV.y + NAV.h + 6 && p.x >= NAV.x && p.x <= NAV.x + NAV.w;
+        const view = crisprView(t, n);
+        const i = inNav ? Math.floor((p.x - NAV.x) / (NAV.w / n)) : Math.round((p.x - BX) / BSP) + view.start;
+        if (i >= 0 && i < n && (inNav || (p.y > 150 && p.y < 510))) setTargetStart(i);
       }
     });
 
