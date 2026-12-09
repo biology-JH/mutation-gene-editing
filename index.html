@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05131f">
+  <meta name="description" content="Interactive IB Biology D1.3 lab: mutate HBB live, watch mRNA and polypeptide consequences, then design a CRISPR-Cas9 guide RNA, test the PAM, cut DNA and choose NHEJ or HDR repair.">
+  <meta property="og:title" content="Mutation &amp; Gene Editing Lab · IB Biology D1.3">
+  <meta property="og:description" content="A playable mutation sandbox and CRISPR-Cas9 editing bench with lesson framing, animated mechanism cards, an auto-graded IB check and a bilingual glossary.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mutation-gene-editing.vercel.app/">
+  <meta property="og:image" content="https://mutation-gene-editing.vercel.app/assets/dna-hero.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Mutation &amp; Gene Editing Lab · IB Biology D1.3</title>
+  <link rel="canonical" href="https://mutation-gene-editing.vercel.app/">
+  <link rel="icon" type="image/svg+xml" href="/assets/helix-mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-hud">
+      <a class="brand" href="/" aria-label="Mutation and Gene Editing Lab home">
+        <img src="/assets/helix-mark.svg" alt="">
+        <span>HELIX<span>LAB</span></span>
+      </a>
+      <div class="lesson-title">
+        <span>IB BIOLOGY D1.3</span>
+        <strong>MUTATION &amp; GENE EDITING</strong>
+      </div>
+      <nav class="lesson-nav" aria-label="Lesson sections">
+        <a href="#objectives">Objectives</a>
+        <a href="#simulator">Simulator</a>
+        <a href="#cards">Mechanisms</a>
+        <a href="#check">IB Check</a>
+        <a href="#atlas">Atlas</a>
+        <a href="#glossary">Glossary</a>
+      </nav>
+      <div class="live-status" id="statusPill">
+        <i aria-hidden="true"></i>
+        <span id="statusText">SANDBOX LIVE</span>
+      </div>
+    </header>
+
+    <section class="lesson-brief" id="objectives">
+      <div class="brief-intro">
+        <div class="brief-title">
+          <p class="eyebrow">IB BIOLOGY 2025 · D1.3 · INTERACTIVE LAB</p>
+          <h1>Mutation and gene editing,<br><em>one base at a time.</em></h1>
+        </div>
+        <figure class="hero-visual">
+          <img src="/assets/dna-hero.jpg" alt="A luminous teal DNA double helix made of particles against a dark background" width="2000" height="1125" fetchpriority="high">
+          <figcaption class="hero-overlay">
+            <span class="hero-kicker">THE MOLECULAR EDIT</span>
+            <p class="brief-copy">Change one letter of <em>HBB</em> and a red blood cell bends. Design one guide RNA and Cas9 cuts exactly where you point.</p>
+            <span class="hero-credit">Header image: Nicola Narracci / Pexels · colour-treated</span>
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="brief-grid">
+        <article class="starter-card">
+          <div class="card-kicker">
+            <span class="eyebrow">STARTER HOOK</span>
+            <span class="hook-mark" aria-hidden="true">?</span>
+          </div>
+          <h2>A single DNA base change out of 3 billion letters causes sickle-cell disease—yet that exact same mutation also protects against severe malaria. How can one tiny change alter an entire organism, and can we rewrite it?</h2>
+          <button class="reveal-button" id="revealStarter" type="button" aria-expanded="false" aria-controls="starterReveal">
+            <span>Reveal key idea</span>
+            <span class="reveal-icon" aria-hidden="true">+</span>
+          </button>
+          <div class="starter-reveal" id="starterReveal" hidden>
+            <p>One base changes one codon; one codon can change one amino acid; one amino acid can change how a protein folds and behaves. In <em>HBB</em>, <strong>GAG → GTG</strong> swaps glutamic acid for valine, making haemoglobin stick together.</p>
+            <p><strong>CRISPR-Cas9</strong> turns that logic into a tool: a 20-nucleotide guide RNA finds the target next to a <strong>5′-NGG-3′ PAM</strong>, Cas9 cuts, and the cell repairs the break by <strong>NHEJ</strong> (error-prone, good for knockout) or <strong>HDR</strong> (template-guided, good for correction).</p>
+          </div>
+        </article>
+
+        <div class="objectives-grid" aria-label="Learning objectives">
+          <article class="objective-card what">
+            <div class="objective-top"><span class="objective-tag">WHAT</span><span class="objective-line" aria-hidden="true"></span></div>
+            <h3>Change the code</h3>
+            <p>Substitutions, insertions, deletions and frameshifts (SL), plus CRISPR-Cas9, guide RNA, PAM recognition, double-strand breaks and gene knockout (HL).</p>
+          </article>
+          <article class="objective-card why">
+            <div class="objective-top"><span class="objective-tag">WHY</span><span class="objective-line" aria-hidden="true"></span></div>
+            <h3>Variation or disease</h3>
+            <p>Mutation is the raw material of genetic variation and natural selection, but a single change can also break a protein and cause inherited disease.</p>
+          </article>
+          <article class="objective-card how">
+            <div class="objective-top"><span class="objective-tag">HOW</span><span class="objective-line" aria-hidden="true"></span></div>
+            <h3>Edit and test</h3>
+            <p>Mutate live DNA and watch mRNA and the polypeptide change, then program a Cas9-gRNA complex to scan, cut and repair a target gene.</p>
+          </article>
+        </div>
+      </div>
+
+      <section class="keyterms-strip" id="keyterms" aria-labelledby="keytermsTitle">
+        <div class="keyterms-head">
+          <div>
+            <p class="eyebrow">BILINGUAL KEY TERMS</p>
+            <h2 id="keytermsTitle">D1.3 key terms <span class="cjk">· 關鍵術語</span></h2>
+          </div>
+          <a href="#glossary">Full glossary <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="keyterms-rail" id="keytermsGrid" tabindex="0" aria-label="Scrollable list of D1.3 key terms"></div>
+      </section>
+    </section>
+
+    <section class="sim-section" id="simulator">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">THE LIVE LAB · 60 FPS CANVAS</p>
+          <h2>One canvas. Two kinds of power.</h2>
+        </div>
+        <p class="section-copy">Mode A changes the sequence and follows the damage downstream. Mode B designs the editor. Click a base, choose a tool, or let a mutagen fire.</p>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Simulation mode">
+        <button class="mode-tab is-active" type="button" data-mode="sandbox" role="tab" aria-selected="true" aria-controls="simulator">
+          <span class="mode-index">A</span>
+          <span><strong>Mutation Sandbox</strong><small>Substitute, insert, delete · SL + HL</small></span>
+        </button>
+        <button class="mode-tab" type="button" data-mode="crispr" role="tab" aria-selected="false" aria-controls="simulator">
+          <span class="mode-index">B</span>
+          <span><strong>CRISPR-Cas9 Lab</strong><small>gRNA design, PAM check, DSB, repair · HL</small></span>
+          <em class="badge hl">HL</em>
+        </button>
+      </div>
+
+      <div class="stage-scroll-hint" aria-hidden="true">Swipe sideways to explore &rarr;</div>
+      <div class="stage" id="stage">
+        <canvas id="simCanvas" width="1600" height="800" tabindex="0" aria-label="Interactive molecular biology canvas. In Mutation Sandbox mode, click a DNA base to substitute, insert or delete it and watch the mRNA, codons and polypeptide change. In CRISPR-Cas9 mode, design a guide RNA, check the PAM, run Cas9 and choose NHEJ or HDR repair. Use the controls below the canvas."></canvas>
+        <div class="canvas-toast" id="toast" role="status" aria-live="polite"></div>
+        <div class="canvas-key" id="canvasKey" aria-hidden="true">
+          <span><i class="key-dot teal"></i>coding</span>
+          <span><i class="key-dot blue"></i>template</span>
+          <span><i class="key-dot lime"></i>mRNA</span>
+          <span><i class="key-dot coral"></i>lesion</span>
+        </div>
+      </div>
+
+      <div class="live-readout" id="readout" aria-live="polite">
+        <div class="readout-cell">
+          <span class="readout-label">DNA CHANGE</span>
+          <strong id="readoutDna">None yet — click a base.</strong>
+        </div>
+        <div class="readout-cell">
+          <span class="readout-label">CODON → AMINO ACID</span>
+          <strong id="readoutCodon">HBB codon 6: GAG → Glu</strong>
+        </div>
+        <div class="readout-cell">
+          <span class="readout-label">PROTEIN CONSEQUENCE</span>
+          <strong id="readoutProtein">HbA · normal β-globin</strong>
+        </div>
+        <div class="readout-cell readout-tag-cell">
+          <span class="readout-label">CALL</span>
+          <span class="call-tag" id="readoutTag">WILD TYPE</span>
+        </div>
+      </div>
+
+      <section class="control-deck" aria-label="Simulation controls">
+        <div class="transport-row">
+          <button class="button button-primary" id="playPause" type="button" aria-pressed="false">
+            <span class="button-icon" id="playIcon" aria-hidden="true">Ⅱ</span>
+            <span id="playLabel">Pause</span>
+          </button>
+          <button class="button button-ghost" id="reset" type="button">Reset view</button>
+
+          <label class="speed-control" for="speed">
+            <span class="control-label">SPEED</span>
+            <input id="speed" type="range" min="0.5" max="2" step="0.1" value="1" aria-describedby="speedOut">
+            <output id="speedOut" for="speed">1.0×</output>
+          </label>
+
+          <div class="level-toggle" role="group" aria-label="Course level">
+            <span class="control-label">LEVEL</span>
+            <button type="button" data-level="sl" aria-pressed="false">SL</button>
+            <button type="button" data-level="hl" aria-pressed="true" class="is-active">HL</button>
+          </div>
+
+          <p class="control-hint" id="controlHint">Click a base on the coding strand, then pick a tool.</p>
+        </div>
+
+        <div class="tool-deck" id="sandboxDeck">
+          <span class="control-label deck-heading">EDIT TOOL</span>
+          <div class="segmented" role="group" aria-label="Mutation tool">
+            <button type="button" data-tool="substitute" class="is-active"><b>A→T</b><span>Substitute</span></button>
+            <button type="button" data-tool="insert"><b>+1</b><span>Insert</span></button>
+            <button type="button" data-tool="delete"><b>−1</b><span>Delete</span></button>
+          </div>
+          <div class="base-picker" id="insertBasePicker" role="group" aria-label="Base to insert">
+            <span class="control-label">INSERT</span>
+            <button type="button" data-insert-base="A" class="is-active">A</button>
+            <button type="button" data-insert-base="T">T</button>
+            <button type="button" data-insert-base="C">C</button>
+            <button type="button" data-insert-base="G">G</button>
+          </div>
+          <button class="preset-button" id="sicklePreset" type="button">
+            <span class="preset-dot" aria-hidden="true"></span>
+            Sickle-cell HBB preset
+          </button>
+          <button class="button button-ghost" id="repairDna" type="button">Repair DNA</button>
+        </div>
+
+        <div class="mutagen-row" id="mutagenRow">
+          <span class="control-label deck-heading">MUTAGENS</span>
+          <label class="mutagen-switch uv">
+            <input type="checkbox" id="uvToggle">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="mutagen-name">Ionising / UV radiation</span>
+            <span class="mutagen-tag">PHOTON BOMBARDMENT</span>
+          </label>
+          <label class="mutagen-switch chem">
+            <input type="checkbox" id="chemToggle">
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="mutagen-name">Chemical mutagens</span>
+            <span class="mutagen-tag">BASE ADDUCTS</span>
+          </label>
+          <span class="lesion-count" id="lesionCount">0 lesions</span>
+        </div>
+
+        <div class="crispr-deck" id="crisprDeck" hidden>
+          <div class="grna-block">
+            <div class="grna-head">
+              <span class="control-label deck-heading">gRNA DESIGNER · 20 nt spacer</span>
+              <span class="grna-actions">
+                <button type="button" id="copyGrna">Copy target</button>
+                <button type="button" id="clearGrna">Clear</button>
+              </span>
+            </div>
+            <div class="grna-row" id="grnaRow" role="group" aria-label="Guide RNA spacer sequence. Click a base to cycle A, U, C, G."></div>
+            <p class="grna-note" id="grnaNote">Select a 20-nt target window on the canvas. The spacer is the RNA copy of the coding protospacer (T → U).</p>
+          </div>
+
+          <div class="crispr-status-block">
+            <div class="status-grid">
+              <div class="status-cell"><span>PAM</span><strong id="pamStatus">AGG · valid</strong></div>
+              <div class="status-cell"><span>MISMATCHES</span><strong id="mismatchCount">0 / 20</strong></div>
+              <div class="status-cell"><span>CUT SITE</span><strong id="cutStatus">3 bp upstream</strong></div>
+            </div>
+            <div class="repair-toggle" role="group" aria-label="DNA repair pathway">
+              <span class="control-label">REPAIR</span>
+              <button type="button" data-repair="nhej" class="is-active">NHEJ <small>knockout</small></button>
+              <button type="button" data-repair="hdr">HDR <small>correct</small></button>
+            </div>
+            <div class="crispr-actions">
+              <button class="button button-primary" id="runCas9" type="button">Run Cas9</button>
+              <button class="button button-ghost" id="resetCrispr" type="button">Reset cut</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="challenge-brief" id="deckHint">Substitute a base to test silent, missense and nonsense outcomes — or load the sickle-cell preset and watch HbS polymerise.</p>
+      </section>
+    </section>
+
+    <section class="molecule-section" id="cards">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">SIX MECHANISMS, SIX LOOPS</p>
+          <h2>Watch the damage. Watch the fix.</h2>
+        </div>
+        <p class="section-copy">Every card is a live mini-canvas, not a still image. Click a card to load its scenario into the main lab.</p>
+      </div>
+
+      <div class="molecule-grid">
+        <button class="molecule-card" type="button" data-card="substitution">
+          <span class="molecule-top"><span class="molecule-name">Base substitution</span><span class="badge sl">SL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="substitution" aria-hidden="true"></canvas>
+          <span class="molecule-desc">Silent, missense and nonsense: one base swap, three possible fates.</span>
+          <span class="molecule-action">Load in sandbox <span aria-hidden="true">↗</span></span>
+        </button>
+
+        <button class="molecule-card" type="button" data-card="frameshift">
+          <span class="molecule-top"><span class="molecule-name">Insertion / deletion</span><span class="badge sl">SL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="frameshift" aria-hidden="true"></canvas>
+          <span class="molecule-desc">A one-base indel shifts every downstream codon and scrambles the protein.</span>
+          <span class="molecule-action">Load in sandbox <span aria-hidden="true">↗</span></span>
+        </button>
+
+        <button class="molecule-card" type="button" data-card="sickle">
+          <span class="molecule-top"><span class="molecule-name">Sickle-cell HbS</span><span class="badge sl">SL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="sickle" aria-hidden="true"></canvas>
+          <span class="molecule-desc">Glu → Val makes deoxygenated HbS stick together into rigid polymers.</span>
+          <span class="molecule-action">Load HBB preset <span aria-hidden="true">↗</span></span>
+        </button>
+
+        <button class="molecule-card" type="button" data-card="mutagen">
+          <span class="molecule-top"><span class="molecule-name">Mutagens &amp; replication errors</span><span class="badge sl">SL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="mutagen" aria-hidden="true"></canvas>
+          <span class="molecule-desc">UV photons, chemical adducts and polymerase slips all change the template.</span>
+          <span class="molecule-action">Arm the mutagens <span aria-hidden="true">↗</span></span>
+        </button>
+
+        <button class="molecule-card" type="button" data-card="cas9">
+          <span class="molecule-top"><span class="molecule-name">Cas9 + guide RNA</span><span class="badge hl">HL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="cas9" aria-hidden="true"></canvas>
+          <span class="molecule-desc">Two nuclease lobes clamp the DNA while the spacer reads the target.</span>
+          <span class="molecule-action">Open CRISPR lab <span aria-hidden="true">↗</span></span>
+        </button>
+
+        <button class="molecule-card" data-card="pam" type="button">
+          <span class="molecule-top"><span class="molecule-name">PAM → DSB → knockout</span><span class="badge hl">HL</span></span>
+          <canvas class="molecule-canvas" width="400" height="220" data-mini="pam" aria-hidden="true"></canvas>
+          <span class="molecule-desc">NGG licenses the cut 3 bp upstream; NHEJ indels then break the gene.</span>
+          <span class="molecule-action">Open CRISPR lab <span aria-hidden="true">↗</span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="check-section" id="check">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">QUICK IB CHECK · AUTO-GRADED</p>
+          <h2>Six questions. Instant markscheme.</h2>
+        </div>
+        <div class="check-meta">
+          <span class="quiz-score" id="quizScore">0 / 6</span>
+          <button class="quiz-reset" id="quizReset" type="button">Reset quiz <span aria-hidden="true">↻</span></button>
+        </div>
+      </div>
+      <p class="section-copy check-copy">Three SL and three HL questions in Paper 1B / Paper 2 style. Choose an answer to lock it and reveal the explanation.</p>
+      <div class="quiz-grid" id="quizList"></div>
+    </section>
+
+    <section class="visual-atlas" id="atlas">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">VISUAL ATLAS</p>
+          <h2>See the real molecules.</h2>
+        </div>
+        <p class="section-copy">Use the labelled diagrams to connect the live canvas to the actual structures, then trace the pathology from base to blood cell.</p>
+      </div>
+
+      <div class="atlas-grid">
+        <figure class="atlas-figure atlas-diagram">
+          <div class="atlas-image-wrap is-light">
+            <img src="/assets/crispr-cas9-diagram.png" alt="Schematic of Cas9 bound to target DNA with a guide RNA, showing the PAM sequence and the two nuclease domains" width="1280" height="560" loading="lazy">
+          </div>
+          <figcaption>
+            <strong>The Cas9 cut, labelled.</strong> The guide RNA base-pairs with the target strand; the PAM is read on the opposite strand and the HNH and RuvC domains cut both strands. Source: <a href="https://commons.wikimedia.org/wiki/File:The_schematic_diagram_of_CRISPR-Cas9.webp" target="_blank" rel="noopener">Ye, Yang &amp; Rao, CC BY 4.0</a>.
+          </figcaption>
+        </figure>
+
+        <figure class="atlas-figure atlas-sickle">
+          <div class="atlas-image-wrap is-light">
+            <img src="/assets/sickle-cells.jpg" alt="Light micrograph of a blood smear containing many elongated sickle-shaped red blood cells" width="960" height="543" loading="lazy">
+          </div>
+          <figcaption>
+            <strong>HbS in the blood.</strong> Deoxygenated HbS polymers deform erythrocytes into rigid sickle shapes that can block capillaries. Micrograph: <a href="https://commons.wikimedia.org/wiki/File:Sickle_cells_in_blood.jpg" target="_blank" rel="noopener">Dr Graham Beards, CC BY-SA 4.0</a>.
+          </figcaption>
+        </figure>
+
+        <figure class="atlas-figure atlas-mutation">
+          <div class="atlas-image-wrap is-light">
+            <img src="/assets/mutation-types.png" alt="Diagram comparing a deletion, an insertion and a substitution in a DNA sequence" width="1280" height="998" loading="lazy">
+          </div>
+          <figcaption>
+            <strong>Three ways to change a sequence.</strong> Deletions and insertions alter the reading frame; substitutions swap one base. Diagram: <a href="https://commons.wikimedia.org/wiki/File:Deletion_Insertion_Substitution-en.svg" target="_blank" rel="noopener">Jonsta247, CC BY-SA 4.0</a>.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="plenary-section" id="plenary">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">PLENARY · EXIT TICKET</p>
+          <h2>Can you explain the edit?</h2>
+        </div>
+        <p class="section-copy">Answer each question in one sentence before revealing the model answer. Use the canvas and glossary as evidence.</p>
+      </div>
+      <div class="plenary-grid">
+        <article class="plenary-card">
+          <span class="mission-num">01</span>
+          <h3>Why does GAG → GTG change the protein, while GAG → GAA does not?</h3>
+          <button class="plenary-reveal" type="button" data-plenary="p1" aria-expanded="false">Reveal answer <span aria-hidden="true">+</span></button>
+          <p id="p1" hidden>GAA still codes for glutamic acid, so the substitution is silent — the genetic code is degenerate. GTG codes for valine, so the primary structure changes (missense).</p>
+        </article>
+        <article class="plenary-card">
+          <span class="mission-num">02</span>
+          <h3>Why can a one-base insertion be more damaging than a one-base substitution?</h3>
+          <button class="plenary-reveal" type="button" data-plenary="p2" aria-expanded="false">Reveal answer <span aria-hidden="true">+</span></button>
+          <p id="p2" hidden>An insertion that is not a multiple of three shifts the reading frame, so every downstream codon is re-read and most of the polypeptide changes. A substitution usually affects only one codon.</p>
+        </article>
+        <article class="plenary-card">
+          <span class="mission-num">03</span>
+          <h3>Why must a CRISPR target sit next to a 5′-NGG-3′ PAM?</h3>
+          <button class="plenary-reveal" type="button" data-plenary="p3" aria-expanded="false">Reveal answer <span aria-hidden="true">+</span></button>
+          <p id="p3" hidden>Cas9 recognizes the PAM on the non-target strand; without it the complex cannot license cleavage. The guide RNA supplies target specificity, while the PAM supplies the structural checkpoint.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="glossary-section" id="glossary">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">BILINGUAL REVISION</p>
+          <h2>Full glossary <span class="cjk">· 完整術語表</span></h2>
+        </div>
+        <p class="section-copy">English, Traditional Chinese, and concise IB definitions. Search or filter by SL / HL.</p>
+      </div>
+
+      <div class="glossary-tools">
+        <label class="search-wrap" for="glossarySearch">
+          <span aria-hidden="true">⌕</span>
+          <input id="glossarySearch" type="search" placeholder="Search English or 繁體中文…" autocomplete="off">
+        </label>
+        <div class="glossary-filters" id="glossaryFilters" role="group" aria-label="Filter glossary by level">
+          <button type="button" data-filter="all" class="is-active">All</button>
+          <button type="button" data-filter="sl">SL</button>
+          <button type="button" data-filter="hl">HL</button>
+        </div>
+        <span class="glossary-count" id="glossaryCount">28 terms</span>
+      </div>
+
+      <div class="glossary-table">
+        <div class="glossary-head" aria-hidden="true">
+          <span>English</span><span>繁體中文</span><span>IB definition</span><span>Level</span>
+        </div>
+        <div id="glossaryList"></div>
+      </div>
+      <p class="glossary-empty" id="glossaryEmpty" hidden>No terms match that search.</p>
+    </section>
+
+    <section class="creator-credit" aria-label="Creator credit">
+      <img class="creator-gif" src="/assets/joyce-ho.gif" alt="Animated giraffe taking a selfie">
+      <div class="creator-copy">
+        <span>Created by</span>
+        <strong>Ms. Joyce Ho</strong>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div>
+        <strong>HELIXLAB</strong>
+        <span>IB Biology D1.3 · Mutation and gene editing</span>
+      </div>
+      <p>Canvas simulation + structured SL/HL revision. Built as a separate project; the D1.1 and D1.2 modules are unchanged.</p>
+    </footer>
+  </div>
+
+  <noscript>This mutation and gene editing simulation requires JavaScript.</noscript>
+</body>
+</html>
